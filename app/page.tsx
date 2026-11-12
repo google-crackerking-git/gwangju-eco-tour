@@ -36,6 +36,7 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
 
 export default function HomePage() {
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
+  const [hasActiveNotice, setHasActiveNotice] = useState(false);
   const { data: session } = useSession();
   const {
     selectedStop,
@@ -53,7 +54,7 @@ export default function HomePage() {
     allTourism,
   } = useEcoTourStore();
 
-  // 초기 로딩 시 모든 관광지 데이터 미리 가져오기
+  // 초기 로딩 시 모든 관광지 데이터 미리 가져오기 및 활성 공지 확인
   useEffect(() => {
     fetch('/api/tourism/all')
       .then(res => res.json())
@@ -63,6 +64,15 @@ export default function HomePage() {
         }
       })
       .catch(err => console.error('Failed to fetch all tourism data:', err));
+
+    fetch('/api/popups')
+      .then(res => res.json())
+      .then(data => {
+        if (data?.data) {
+          setHasActiveNotice(true);
+        }
+      })
+      .catch(() => {});
   }, [setAllTourism]);
 
   // 정류장/역 클릭 시 관광지 조회 (클라이언트 사이드에서 즉시 필터링)
@@ -138,7 +148,9 @@ export default function HomePage() {
             title="공지사항"
           >
             <span>📢</span> <span className="hidden sm:inline">공지사항</span>
-            <span className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5 animate-pulse" />
+            {hasActiveNotice && (
+              <span className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5 animate-pulse" />
+            )}
           </button>
           <button 
             onClick={() => window.dispatchEvent(new Event('openAbout'))}

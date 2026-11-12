@@ -1,10 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { NOTICES } from '@/data/notices';
 
 export const ONBOARDING_STORAGE_KEY = 'ecotour_hide_onboarding';
-const NOTICE_STORAGE_KEY = `ecotour_hide_notice_${NOTICES[0]?.id || 'v1'}`;
 
 export default function OnboardingModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -21,16 +19,6 @@ export default function OnboardingModal() {
         setIsOpen(true);
       }
     };
-
-    // 만약 공지사항이 이미 '다시 보지 않기'로 처리되어 있다면 바로 온보딩 팝업 표시
-    try {
-      const isNoticeDismissed = localStorage.getItem(NOTICE_STORAGE_KEY);
-      if (isNoticeDismissed) {
-        checkAndOpen();
-      }
-    } catch {
-      // ignore
-    }
 
     // 공지사항 모달이 닫히거나 스킵되었을 때 온보딩 검사
     window.addEventListener('checkOnboarding', checkAndOpen);

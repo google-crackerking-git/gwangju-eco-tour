@@ -128,7 +128,6 @@ export default function MyPage() {
             title="공지사항"
           >
             <span>📢</span> <span>공지사항</span>
-            <span className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5 animate-pulse" />
           </button>
           <button 
             onClick={() => window.dispatchEvent(new Event('openAbout'))}
