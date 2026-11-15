@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 export const ONBOARDING_STORAGE_KEY = 'ecotour_hide_onboarding';
 
@@ -36,7 +36,7 @@ export default function OnboardingModal() {
     };
   }, []);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (dontShowAgain) {
       try {
         localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
@@ -45,20 +45,32 @@ export default function OnboardingModal() {
       }
     }
     setIsOpen(false);
-  };
+  }, [dontShowAgain]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, handleClose]);
 
   if (!isOpen) return null;
 
   return (
     <div 
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm transition-opacity"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm transition-opacity"
       onClick={handleClose}
     >
       <div 
-        className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in zoom-in duration-300"
+        role="dialog"
+        aria-modal="true"
+        aria-label="광주에코투어 가이드"
+        className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[88vh] animate-in fade-in zoom-in duration-300"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-gradient-to-r from-blue-900 to-indigo-800 text-white p-5 flex justify-between items-center shrink-0">
+        <div className="text-white px-5 py-4 flex justify-between items-center shrink-0 shadow-sm" style={{ backgroundColor: '#1E3A8A' }}>
           <div className="flex items-center gap-2">
             <span className="text-2xl">🌱</span>
             <h2 className="font-black text-lg">광주에코투어 가이드</h2>

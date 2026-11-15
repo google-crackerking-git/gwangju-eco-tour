@@ -9,8 +9,8 @@ interface SubwayStationListProps {
 }
 
 export default function SubwayStationList({ onStopSelect }: SubwayStationListProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const { subwayStations, setSubwayStations } = useEcoTourStore();
+  const [isOpen, setIsOpen] = useState(true);
+  const { subwayStations, setSubwayStations, selectedStop } = useEcoTourStore();
 
   useEffect(() => {
     if (subwayStations.length > 0) return;
@@ -21,51 +21,87 @@ export default function SubwayStationList({ onStopSelect }: SubwayStationListPro
   }, [subwayStations.length, setSubwayStations]);
 
   return (
-    <div className="divide-y divide-gray-100 flex flex-col">
+    <div className="flex flex-col p-2.5 space-y-2">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-purple-50 shrink-0"
+        className="flex w-full items-center gap-3 px-3.5 py-3 rounded-2xl text-left transition-all shadow-xs border border-purple-200 bg-gradient-to-r from-purple-50 to-indigo-50 hover:from-purple-100/80 hover:to-indigo-100/80 shrink-0"
       >
-        <div className="shrink-0 rounded-full w-10 h-10 bg-purple-100 flex items-center justify-center text-purple-600 font-bold text-lg">
+        <div className="shrink-0 rounded-xl w-9 h-9 bg-purple-600 text-white flex items-center justify-center font-bold text-base shadow-xs">
           🚇
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-bold text-gray-900">광주 도시철도 1호선</p>
-          <p className="truncate text-xs text-gray-500 mt-1">녹동 ~ 평동 (총 20역)</p>
+          <p className="truncate text-sm font-extrabold text-purple-950">광주 도시철도 1호선</p>
+          <p className="truncate text-[11px] text-purple-700/80 mt-0.5">녹동 ~ 평동 · 반경 500m 탐색</p>
         </div>
-        <span className="shrink-0 rounded px-2 py-1 text-xs font-bold bg-purple-600 text-white">
-          운행중
+        <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold bg-purple-600 text-white">
+          20개역
         </span>
-        <span className="text-gray-400">{isOpen ? '▲' : '▼'}</span>
+        <span className="text-purple-500 text-xs">{isOpen ? '▲' : '▼'}</span>
       </button>
-      
-      <div className="flex-1 overflow-y-auto bg-gray-50 flex flex-col">
-        {/* 지하철 역 목록 */}
-        {isOpen && (
-          <div className="bg-white border-b border-gray-100 divide-y divide-gray-50">
-            {subwayStations.map((station) => (
+
+      {/* 지하철 역 목록 (노선도 타임라인 스타일) */}
+      {isOpen && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 py-1.5 divide-y divide-slate-100/80 overflow-hidden">
+          {subwayStations.map((station, idx) => {
+            const cleanName = station.stationName.replace(/역$/, '');
+            const isSelected =
+              selectedStop?.type === 'subway' && selectedStop.id === String(station.stationId);
+
+            return (
               <button
+                type="button"
                 key={station.stationId}
-                onClick={() => onStopSelect({
-                  type: 'subway',
-                  id: String(station.stationId),
-                  name: station.stationName.replace(/역$/, ''),
-                  lat: station.lat,
-                  lng: station.lng,
-                })}
-                className="w-full text-left px-4 py-3 hover:bg-purple-50 transition-colors flex items-center justify-between"
+                onClick={() =>
+                  onStopSelect({
+                    type: 'subway',
+                    id: String(station.stationId),
+                    name: cleanName,
+                    lat: station.lat,
+                    lng: station.lng,
+                  })
+                }
+                className={`w-full text-left px-3.5 py-2.5 transition-colors flex items-center justify-between ${
+                  isSelected ? 'bg-purple-600 text-white' : 'hover:bg-purple-50/70'
+                }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-purple-400"></div>
-                  <span className="font-medium text-gray-800">{station.stationName.replace(/역$/, '')}</span>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative flex items-center justify-center w-4 shrink-0">
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full border-2 ${
+                        isSelected
+                          ? 'bg-white border-purple-200 scale-110'
+                          : 'bg-purple-500 border-purple-200'
+                      }`}
+                    />
+                  </div>
+                  <span
+                    className={`text-[10px] font-bold tabular-nums w-4 ${
+                      isSelected ? 'text-purple-200' : 'text-slate-400'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                  <span
+                    className={`text-xs sm:text-sm font-bold truncate ${
+                      isSelected ? 'text-white' : 'text-slate-800'
+                    }`}
+                  >
+                    {cleanName}역
+                  </span>
                 </div>
-                <span className="text-xs text-gray-400">자세히 보기</span>
+                <span
+                  className={`text-[11px] font-medium shrink-0 ${
+                    isSelected ? 'text-purple-100' : 'text-slate-400'
+                  }`}
+                >
+                  {isSelected ? '선택됨' : '주변 보기 ›'}
+                </span>
               </button>
-            ))}
-          </div>
-        )}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

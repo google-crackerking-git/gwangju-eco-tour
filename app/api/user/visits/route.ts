@@ -4,7 +4,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { getFirebaseAdmin } from '@/lib/firebase-admin';
-import type { VisitRecord } from '@/types';
+import type { VisitRecord, TourismContentType } from '@/types';
+
+const VALID_CONTENT_TYPES: TourismContentType[] = [12, 14, 39, 32, 38];
+function toContentType(value: unknown): TourismContentType {
+  const num = Number(value);
+  return VALID_CONTENT_TYPES.includes(num as TourismContentType)
+    ? (num as TourismContentType)
+    : 12;
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -45,18 +53,27 @@ export async function POST(request: NextRequest) {
 
   try {
     const body: Omit<VisitRecord, 'visitId' | 'visitedAt'> & { memo?: string } = await request.json();
+    if (
+      typeof body?.placeId !== 'string' ||
+      !body.placeId.trim() ||
+      typeof body.title !== 'string' ||
+      !body.title.trim()
+    ) {
+      return NextResponse.json({ success: false, error: '유효하지 않은 방문 정보입니다.' }, { status: 400 });
+    }
+
     const { db } = getFirebaseAdmin();
 
     const visitData: Omit<VisitRecord, 'visitId'> = {
-      placeId: body.placeId,
-      title: body.title,
-      contentTypeId: body.contentTypeId,
-      mapX: body.mapX,
-      mapY: body.mapY,
-      firstimage: body.firstimage ?? '',
-      nearestStop: body.nearestStop,
+      placeId: body.placeId.trim(),
+      title: body.title.trim(),
+      contentTypeId: toContentType(body.contentTypeId),
+      mapX: Number(body.mapX) || 0,
+      mapY: Number(body.mapY) || 0,
+      firstimage: typeof body.firstimage === 'string' ? body.firstimage : '',
+      nearestStop: typeof body.nearestStop === 'string' ? body.nearestStop : '',
       visitedAt: new Date().toISOString(),
-      memo: body.memo ?? '',
+      memo: typeof body.memo === 'string' ? body.memo.slice(0, 500) : '',
     };
 
     const docRef = await db
@@ -81,14 +98,24 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const { visitId, memo }: { visitId: string; memo: string } = await request.json();
+    if (
+      typeof visitId !== 'string' ||
+      !visitId.trim() ||
+      visitId.length > 128 ||
+      visitId.includes('/') ||
+      typeof memo !== 'string'
+    ) {
+      return NextResponse.json({ success: false, error: '유효하지 않은 요청입니다.' }, { status: 400 });
+    }
+
     const { db } = getFirebaseAdmin();
 
     await db
       .collection('visits')
       .doc(session.user.id)
       .collection('history')
-      .doc(visitId)
-      .update({ memo });
+      .doc(visitId.trim())
+      .update({ memo: memo.slice(0, 500) });
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -106,13 +133,17 @@ export async function DELETE(request: NextRequest) {
 
   try {
     const { visitId }: { visitId: string } = await request.json();
+    if (typeof visitId !== 'string' || !visitId.trim() || visitId.length > 128 || visitId.includes('/')) {
+      return NextResponse.json({ success: false, error: '유효하지 않은 visitId입니다.' }, { status: 400 });
+    }
+
     const { db } = getFirebaseAdmin();
 
     await db
       .collection('visits')
       .doc(session.user.id)
       .collection('history')
-      .doc(visitId)
+      .doc(visitId.trim())
       .delete();
 
     return NextResponse.json({ success: true });

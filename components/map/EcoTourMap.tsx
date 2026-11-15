@@ -35,6 +35,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   const {
     transportMode,
     busStops,
+    selectedBusRoute,
     selectedRouteDir,
     subwayStations,
     nearbyTourism,
@@ -48,6 +49,47 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   } = useEcoTourStore();
 
   const [map, setMap] = useState<kakao.maps.Map | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
+  const handleLocateMe = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('이 브라우저에서는 위치 정보를 지원하지 않습니다.');
+      return;
+    }
+
+    setIsLocating(true);
+    setLocationError(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        setUserLocation(coords);
+        setIsLocating(false);
+
+        if (map && typeof window !== 'undefined' && window.kakao?.maps) {
+          const kakaoLatLng = new window.kakao.maps.LatLng(coords.lat, coords.lng);
+          map.setLevel(4, { animate: true });
+          map.panTo(kakaoLatLng);
+        }
+      },
+      (err) => {
+        setIsLocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setLocationError('위치 권한이 거부되었습니다. 브라우저 설정에서 허용해주세요.');
+        } else if (err.code === err.TIMEOUT) {
+          setLocationError('위치 확인 시간이 초과되었습니다. 다시 시도해주세요.');
+        } else {
+          setLocationError('현재 위치를 가져오지 못했습니다.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+    );
+  };
 
   // 지도 컨테이너 크기 변경(사이드바 토글 등) 시 레이아웃 재계산
   useEffect(() => {
@@ -87,16 +129,15 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     map.setLevel(4);
     map.setCenter(targetPos);
 
-    // 약간 지연 후 부드럽게 오프셋 이동
+    // 약간 지연 후 뷰포트 높이에 맞춰 부드럽게 오프셋 이동
     setTimeout(() => {
       if (window.innerWidth < 768) {
-        // 모바일: 마커를 화면 '아래쪽'으로 내려서 팝업이 온전히 보이도록 함
-        map.panBy(0, -200); 
+        // 모바일: 하단 시트와 상단 헤더를 피하도록 화면 높이에 비례해 오프셋 적용
+        const offsetY = Math.min(200, Math.round(window.innerHeight * 0.24));
+        map.panBy(0, -offsetY);
       } else {
-        // 데스크탑: 지도가 이미 사이드바 우측의 남은 영역을 꽉 채우고 있으므로 
-        // 수평 중앙은 이미 정확히 맞습니다. 수평 오프셋은 0으로 두고,
-        // 위로 길게 뜨는 팝업을 위해 수직으로만 약간(150px) 내립니다.
-        map.panBy(0, -150);
+        const offsetY = Math.min(160, Math.round(window.innerHeight * 0.18));
+        map.panBy(0, -offsetY);
       }
     }, 50);
 
@@ -155,8 +196,67 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     );
   }
 
+  const statusLabel = selectedStop
+    ? `${selectedStop.name} · 주변 ${filteredTourism.length}곳`
+    : selectedBusRoute
+      ? `${selectedBusRoute.routeNo}번 노선 · 정류장을 선택하세요`
+      : `${transportMode === 'bus' ? '버스 노선' : '지하철역'}을 선택해 주변 관광지를 찾아보세요`;
+
   return (
-    <div id="map-wrapper" className="w-full h-full">
+    <div id="map-wrapper" className="relative w-full h-full">
+      {/* 상단 글래스모픽 상태 안내 HUD (모바일 하단 시트와 겹치지 않도록 상단 배치) */}
+      <div className="pointer-events-none absolute top-3 left-3 right-14 sm:right-auto sm:max-w-md z-20">
+        <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/60 bg-white/85 px-3.5 py-2 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md">
+          <span
+            className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+              selectedStop
+                ? selectedStop.type === 'bus'
+                  ? 'bg-[#1E3A8A]'
+                  : 'bg-[#7C3AED]'
+                : selectedBusRoute
+                  ? 'bg-emerald-500'
+                  : 'bg-sky-500'
+            }`}
+          />
+          <span className="truncate">{statusLabel}</span>
+        </div>
+      </div>
+
+      {/* 우측 상단 GPS 내 위치 버튼 */}
+      <div className="absolute top-3 right-3 z-20 flex flex-col items-end gap-2">
+        <button
+          type="button"
+          onClick={handleLocateMe}
+          disabled={isLocating}
+          title="내 위치로 이동"
+          aria-label="내 위치로 이동"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-white/90 text-slate-700 shadow-md backdrop-blur-md transition hover:bg-white hover:text-[#1E3A8A] active:scale-95 disabled:opacity-70"
+        >
+          {isLocating ? (
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#1E3A8A] border-t-transparent" />
+          ) : (
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364 0A6.364 6.364 0 115.636 12a6.364 6.364 0 0112.728 0z" />
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+            </svg>
+          )}
+        </button>
+
+        {locationError && (
+          <div className="flex max-w-[230px] items-start gap-2 rounded-xl border border-rose-200 bg-white/95 px-3 py-2 text-[11px] text-rose-700 shadow-lg backdrop-blur-md">
+            <span className="leading-snug">{locationError}</span>
+            <button
+              type="button"
+              onClick={() => setLocationError(null)}
+              aria-label="위치 오류 알림 닫기"
+              className="shrink-0 text-rose-400 hover:text-rose-600"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
+
       <Map
         center={{ lat: GWANGJU_CENTER.lat, lng: GWANGJU_CENTER.lng }}
       style={{ width: '100%', height: '100%' }}
@@ -167,6 +267,20 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
         // (지도 바깥쪽 클릭 시 닫히지 않음)
       }}
     >
+      {/* 현재 위치 GPS 오버레이 */}
+      {userLocation && (
+        <CustomOverlayMap position={userLocation} zIndex={15}>
+          <div className="relative flex flex-col items-center">
+            <div className="relative flex items-center justify-center">
+              <div className="absolute h-7 w-7 animate-ping rounded-full bg-emerald-400/60" />
+              <div className="relative h-4 w-4 rounded-full border-2 border-white bg-emerald-500 shadow-md" />
+            </div>
+            <span className="mt-1 rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-semibold text-white shadow">
+              내 위치
+            </span>
+          </div>
+        </CustomOverlayMap>
+      )}
       {/* 버스 정류장 마커 */}
       {transportMode === 'bus' && visibleStops.map((stop) => (
         <BusStopMarker

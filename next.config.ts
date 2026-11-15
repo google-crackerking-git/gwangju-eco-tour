@@ -5,7 +5,7 @@ const cspHeader = `
   default-src 'self';
   script-src 'self' 'unsafe-inline' 'unsafe-eval' https://kakao.com https://*.kakao.com https://daum.net https://*.daum.net https://daumcdn.net https://*.daumcdn.net https://kakaocdn.net https://*.kakaocdn.net;
   style-src 'self' 'unsafe-inline' https://kakao.com https://*.kakao.com https://daum.net https://*.daum.net https://daumcdn.net https://*.daumcdn.net https://kakaocdn.net https://*.kakaocdn.net https://cdn.jsdelivr.net https://fonts.googleapis.com;
-  img-src 'self' blob: data: https://*.visitkorea.or.kr http://*.visitkorea.or.kr https://*.kakaocdn.net http://*.kakaocdn.net https://*.daumcdn.net http://*.daumcdn.net https://kakao.com https://*.kakao.com https://daum.net https://*.daum.net http://*.khs.go.kr https://*.khs.go.kr http://*.cha.go.kr https://*.cha.go.kr;
+  img-src 'self' blob: data: https: http://*.visitkorea.or.kr http://*.kakaocdn.net http://*.daumcdn.net http://*.khs.go.kr http://*.cha.go.kr;
   font-src 'self' data: https://*.daumcdn.net https://*.kakaocdn.net https://cdn.jsdelivr.net https://fonts.gstatic.com;
   connect-src 'self' https://kakao.com https://*.kakao.com https://daum.net https://*.daum.net https://daumcdn.net https://*.daumcdn.net https://kakaocdn.net https://*.kakaocdn.net;
   worker-src 'self' blob:;
@@ -61,6 +61,32 @@ const nextConfig: NextConfig = {
       {
         source: '/:path*',
         headers: securityHeaders,
+      },
+      {
+        source: '/admin/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'no-store, max-age=0',
+          },
+        ],
+      },
+      {
+        source: '/api/admin/:path*',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'no-store, max-age=0',
+          },
+        ],
       },
     ];
   },

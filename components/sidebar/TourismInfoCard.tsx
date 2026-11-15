@@ -11,6 +11,7 @@ interface TourismInfoCardProps {
   place: TourismPlace;
   nearestStopName: string;
   onClose: () => void;
+  compact?: boolean;
 }
 
 // 거리 계산 함수
@@ -25,10 +26,19 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   return R * c;
 }
 
-export default function TourismInfoCard({ place, nearestStopName, onClose }: TourismInfoCardProps) {
+export default function TourismInfoCard({
+  place,
+  nearestStopName,
+  onClose,
+  compact = true,
+}: TourismInfoCardProps) {
   const [imageError, setImageError] = useState(false);
   const [detailInfo, setDetailInfo] = useState<any>(null);
-  const { allTourism, setSelectedTourism, selectedStop } = useEcoTourStore();
+  const [isManuallyExpanded, setIsManuallyExpanded] = useState(!compact);
+  const { allTourism, selectedTourism, setSelectedTourism, selectedStop } = useEcoTourStore();
+
+  const isSelectedOnMap = selectedTourism?.contentId === place.contentId;
+  const isExpanded = !compact || isManuallyExpanded || isSelectedOnMap;
 
   useEffect(() => {
     if (!place) return;
@@ -40,7 +50,7 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
         }
       })
       .catch(console.error);
-  }, [place.contentId, place.title]);
+  }, [place]);
 
   const categoryColor = CONTENT_TYPE_COLORS[place.contentTypeId];
   const categoryIcon = CONTENT_TYPE_ICONS[place.contentTypeId];
@@ -48,8 +58,8 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
   const petPolicy = getPetPolicy(place, detailInfo?.petInfo);
 
   // 주변 관광지 (500m 이내)
-  const relatedPlaces = allTourism.filter(p => 
-    p.contentId !== place.contentId && 
+  const relatedPlaces = allTourism.filter(p =>
+    p.contentId !== place.contentId &&
     getDistance(place.mapy, place.mapx, p.mapy, p.mapx) <= 500
   ).slice(0, 3);
 
@@ -73,14 +83,136 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
     nearestStop: nearestStopName,
   };
 
+  const handleDirections = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const safePlaceTitle = encodeURIComponent(place.title.replace(/,/g, ''));
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+    if (isMobile) {
+      // 모바일: 정류장을 출발지로 설정하여 카카오맵 앱 도보 경로 즉시 실행
+      const schemeUrl = selectedStop
+        ? `kakaomap://route?sp=${selectedStop.lat},${selectedStop.lng}&ep=${place.mapy},${place.mapx}&by=FOOT`
+        : `kakaomap://route?ep=${place.mapy},${place.mapx}&by=FOOT`;
+
+      window.location.href = schemeUrl;
+    } else if (selectedStop) {
+      // PC: 카카오웹맵은 WCONGNAMUL 좌표계만 출발지 지원하므로 API 통해 변환 후 오픈
+      const newWindow = window.open('', '_blank');
+      if (newWindow) {
+        newWindow.document.write('<div style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:18px;color:#333;">카카오맵 길찾기를 준비 중입니다...</div>');
+
+        try {
+          const safeStopName = encodeURIComponent(selectedStop.name.replace(/,/g, ''));
+          const res = await fetch(`/api/kakao/route-url?sLat=${selectedStop.lat}&sLng=${selectedStop.lng}&sName=${safeStopName}&eLat=${place.mapy}&eLng=${place.mapx}&eName=${safePlaceTitle}`);
+          const data = await res.json();
+
+          if (data.url) {
+            newWindow.location.href = data.url;
+          } else {
+            newWindow.close();
+            alert('경로를 생성하지 못했습니다.');
+          }
+        } catch {
+          newWindow.close();
+          alert('경로 생성 중 오류가 발생했습니다.');
+        }
+      }
+    } else {
+      window.open(`https://map.kakao.com/link/to/${safePlaceTitle},${place.mapy},${place.mapx}`, '_blank');
+    }
+  };
+
+  const handleToggleExpand = () => {
+    if (!compact) return;
+    if (isExpanded) {
+      setIsManuallyExpanded(false);
+      if (isSelectedOnMap) onClose();
+    } else {
+      setIsManuallyExpanded(true);
+      setSelectedTourism(place);
+    }
+  };
+
+  // 컴팩트 요약 카드 뷰
+  if (!isExpanded) {
+    return (
+      <div
+        onClick={handleToggleExpand}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleToggleExpand();
+          }
+        }}
+        className="bg-white rounded-2xl border border-gray-200/90 hover:border-blue-300 shadow-xs hover:shadow-md transition-all p-2.5 flex items-center gap-3 cursor-pointer"
+      >
+        <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-gray-100 shrink-0">
+          {place.firstimage && !imageError ? (
+            <Image
+              src={place.firstimage}
+              alt={place.title}
+              fill
+              className="object-cover"
+              sizes="64px"
+              onError={() => setImageError(true)}
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-2xl text-gray-300">
+              {categoryIcon}
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-1 flex-wrap">
+            <span
+              className="px-1.5 py-0.5 rounded-full text-white text-[10px] font-bold shrink-0"
+              style={{ backgroundColor: categoryColor }}
+            >
+              {categoryIcon} {categoryLabel}
+            </span>
+            <span className="text-[11px] font-bold text-blue-800 bg-blue-50 px-1.5 py-0.5 rounded-full">
+              {Math.round(place.dist)}m
+            </span>
+            {petPolicy && (
+              <span className={`${petPolicy.badgeClass} text-[10px] px-1.5 py-0.5 rounded font-bold border ${petPolicy.badgeBorder}`}>
+                🐾 동반가능
+              </span>
+            )}
+          </div>
+          <h3 className="font-bold text-sm text-gray-900 truncate">{place.title}</h3>
+          {place.addr1 && <p className="text-[11px] text-gray-500 truncate">{place.addr1}</p>}
+        </div>
+
+        <div className="flex flex-col items-end gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleDirections}
+            className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold shadow-xs transition-colors"
+            title="길찾기"
+          >
+            🧭 길찾기
+          </button>
+          <span className="text-[10px] text-gray-400 font-medium">상세 ▾</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="bg-white rounded-2xl shadow-lg overflow-hidden animate-fade-in-up border border-gray-100 flex flex-col">
+    <div
+      className={`bg-white rounded-2xl shadow-lg overflow-hidden animate-fade-in-up border flex flex-col ${
+        isSelectedOnMap ? 'border-blue-400 ring-2 ring-blue-100' : 'border-gray-100'
+      }`}
+    >
       {/* 이미지 영역 */}
       {detailInfo?.gallery?.length > 0 ? (
-        <div className="relative w-full h-48 sm:h-56 bg-gray-100 shrink-0 flex overflow-x-auto snap-x">
+        <div className="relative w-full h-44 sm:h-52 bg-gray-100 shrink-0 flex overflow-x-auto snap-x">
           {detailInfo.gallery.map((img: string, i: number) => (
-            <a key={i} href={img} target="_blank" rel="noreferrer" className="relative w-full h-full shrink-0 snap-center block">
-              <Image src={img} alt={`${place.title} 사진 ${i+1}`} fill className="object-cover" sizes="(max-width: 768px) 100vw, 380px" />
+            <a key={i} href={img} target="_blank" rel="noopener noreferrer" className="relative w-full h-full shrink-0 snap-center block">
+              <Image src={img} alt={`${place.title} 사진 ${i + 1}`} fill className="object-cover" sizes="(max-width: 768px) 100vw, 380px" />
             </a>
           ))}
           <div className="absolute bottom-2 right-2 bg-black/50 text-white px-2 py-0.5 rounded text-xs z-10 pointer-events-none">
@@ -90,13 +222,20 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
           <div className="absolute top-2 left-2 px-2 py-1 rounded-full text-white text-xs font-bold z-10 pointer-events-none" style={{ backgroundColor: categoryColor }}>
             {categoryIcon} {categoryLabel}
           </div>
-          <button onClick={onClose} className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors z-10">✕</button>
+          <button
+            type="button"
+            onClick={handleToggleExpand}
+            aria-label="카드 접기"
+            className="absolute top-2 right-2 px-2.5 h-7 rounded-full bg-black/50 text-white text-xs font-bold flex items-center justify-center hover:bg-black/70 transition-colors z-10"
+          >
+            {compact ? '접기 ▲' : '✕'}
+          </button>
         </div>
       ) : (
-        <div className="relative w-full h-40 sm:h-48 bg-gray-100 shrink-0">
+        <div className="relative w-full h-36 sm:h-44 bg-gray-100 shrink-0">
           {place.firstimage && !imageError ? (
-            <Image 
-              src={place.firstimage} 
+            <Image
+              src={place.firstimage}
               alt={place.title}
               fill
               className="object-cover"
@@ -109,20 +248,27 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
               <span className="text-sm">이미지 없음</span>
             </div>
           )}
-          
+
           {/* 카테고리 배지 */}
           <div className="absolute top-2 left-2 px-2 py-1 rounded-full text-white text-xs font-bold z-10 pointer-events-none" style={{ backgroundColor: categoryColor }}>
             {categoryIcon} {categoryLabel}
           </div>
-          <button onClick={onClose} className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors z-10">✕</button>
+          <button
+            type="button"
+            onClick={handleToggleExpand}
+            aria-label="카드 접기"
+            className="absolute top-2 right-2 px-2.5 h-7 rounded-full bg-black/50 text-white text-xs font-bold flex items-center justify-center hover:bg-black/70 transition-colors z-10"
+          >
+            {compact ? '접기 ▲' : '✕'}
+          </button>
         </div>
       )}
 
       {/* 정보 영역 (부모 스크롤 사용) */}
       <div className="p-4 space-y-3">
         <div>
-          <div className="flex justify-between items-start">
-            <h3 className="font-bold text-lg text-gray-900 leading-tight pr-2">{place.title}</h3>
+          <div className="flex justify-between items-start gap-2">
+            <h3 className="font-bold text-base sm:text-lg text-gray-900 leading-tight">{place.title}</h3>
             <div className="flex flex-col gap-1 items-end shrink-0">
               {place.isHeritage && (
                 <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded font-bold border border-amber-300 whitespace-nowrap shadow-sm">
@@ -146,7 +292,7 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
               )}
             </div>
           </div>
-          {place.addr1 && <p className="text-sm text-gray-500 mt-1">📍 {place.addr1}</p>}
+          {place.addr1 && <p className="text-xs sm:text-sm text-gray-500 mt-1">📍 {place.addr1}</p>}
         </div>
 
         {/* 정류장 정보 */}
@@ -155,25 +301,25 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
         </div>
 
         {/* 연락처/홈페이지 */}
-        <div className="space-y-1">
-          {place.tel && (
+        {place.tel && (
+          <div className="space-y-1">
             <a href={`tel:${place.tel}`} className="flex items-center gap-2 text-sm text-gray-600 hover:text-blue-600">
               📞 {place.tel}
             </a>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* 상세 설명 */}
-        <div className="mt-4 pt-4 border-t border-gray-100">
-          <h4 className="font-bold text-sm text-gray-800 mb-2">상세 정보</h4>
-          <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
+        <div className="mt-3 pt-3 border-t border-gray-100">
+          <h4 className="font-bold text-sm text-gray-800 mb-1.5">상세 정보</h4>
+          <p className="text-xs sm:text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
             {place.overview || detailInfo?.overview || '상세 정보를 불러오는 중입니다...'}
           </p>
         </div>
 
         {/* 반려동물 동반 상세 정보 (API 데이터가 있는 경우에만 표시) */}
         {petPolicy && (
-          <div className={`mt-4 pt-3 rounded-xl p-3.5 border ${petPolicy.badgeBg}`}>
+          <div className={`mt-3 pt-3 rounded-xl p-3.5 border ${petPolicy.badgeBg}`}>
             <div className="flex items-center justify-between mb-2">
               <h4 className="font-bold text-xs text-gray-800 flex items-center gap-1.5">
                 <span>🐾</span> {petPolicy.statusTitle}
@@ -201,14 +347,15 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
 
         {/* 연관 관광지 (500m 이내) */}
         {relatedPlaces.length > 0 && (
-          <div className="mt-4 pt-4 border-t border-gray-100">
+          <div className="mt-3 pt-3 border-t border-gray-100">
             <h4 className="font-bold text-sm text-gray-800 mb-2">🚶 주변 도보 500m 연관 관광지</h4>
             <div className="space-y-2">
               {relatedPlaces.map(rp => (
                 <button
+                  type="button"
                   key={rp.contentId}
                   onClick={() => setSelectedTourism(rp)}
-                  className="w-full text-left text-sm p-3 rounded-lg bg-gray-50 hover:bg-blue-50 text-gray-700 transition-colors flex items-center justify-between border border-gray-100 hover:border-blue-200"
+                  className="w-full text-left text-xs sm:text-sm p-2.5 rounded-lg bg-gray-50 hover:bg-blue-50 text-gray-700 transition-colors flex items-center justify-between border border-gray-100 hover:border-blue-200"
                 >
                   <span className="truncate flex-1 font-medium">{CONTENT_TYPE_ICONS[rp.contentTypeId]} {rp.title}</span>
                   <span className="text-blue-600 font-bold ml-2 text-xs">{Math.round(getDistance(place.mapy, place.mapx, rp.mapy, rp.mapx))}m</span>
@@ -220,50 +367,11 @@ export default function TourismInfoCard({ place, nearestStopName, onClose }: Tou
       </div>
 
       {/* 액션 버튼들 */}
-      <div className="flex gap-2 p-4 pt-0 border-t border-gray-100 bg-white">
+      <div className="flex gap-2 p-4 pt-3 border-t border-gray-100 bg-white">
         <button
-            onClick={async (e) => {
-              e.preventDefault();
-              const safePlaceTitle = encodeURIComponent(place.title.replace(/,/g, ''));
-              const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-              
-              if (isMobile) {
-                // 모바일: 정류장을 출발지로 설정하여 카카오맵 앱 도보 경로 즉시 실행 (fallback 제거)
-                const schemeUrl = selectedStop 
-                  ? `kakaomap://route?sp=${selectedStop.lat},${selectedStop.lng}&ep=${place.mapy},${place.mapx}&by=FOOT`
-                  : `kakaomap://route?ep=${place.mapy},${place.mapx}&by=FOOT`;
-                
-                window.location.href = schemeUrl;
-              } else {
-                // PC: 카카오웹맵은 WCONGNAMUL 좌표계만 출발지 지원하므로 API 통해 변환 후 오픈
-                if (selectedStop) {
-                  // 팝업 차단을 피하기 위해 먼저 탭을 띄움
-                  const newWindow = window.open('', '_blank');
-                  if (newWindow) {
-                    newWindow.document.write('<div style="display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;font-size:18px;color:#333;">카카오맵 길찾기를 준비 중입니다...</div>');
-                    
-                    try {
-                      const safeStopName = encodeURIComponent(selectedStop.name.replace(/,/g, ''));
-                      const res = await fetch(`/api/kakao/route-url?sLat=${selectedStop.lat}&sLng=${selectedStop.lng}&sName=${safeStopName}&eLat=${place.mapy}&eLng=${place.mapx}&eName=${safePlaceTitle}`);
-                      const data = await res.json();
-                      
-                      if (data.url) {
-                        newWindow.location.href = data.url;
-                      } else {
-                        newWindow.close();
-                        alert('경로를 생성하지 못했습니다.');
-                      }
-                    } catch (error) {
-                      newWindow.close();
-                      alert('경로 생성 중 오류가 발생했습니다.');
-                    }
-                  }
-                } else {
-                  window.open(`https://map.kakao.com/link/to/${safePlaceTitle},${place.mapy},${place.mapx}`, '_blank');
-                }
-              }
-            }}
-          className="flex-1 text-center py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-1 shadow-sm"
+          type="button"
+          onClick={handleDirections}
+          className="flex-1 text-center py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-1 shadow-sm text-sm"
         >
           <span>🧭</span> 길찾기
         </button>

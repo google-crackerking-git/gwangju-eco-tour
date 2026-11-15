@@ -5,7 +5,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { getFirebaseAdmin } from '@/lib/firebase-admin';
-import type { FavoritePlace } from '@/types';
+import type { FavoritePlace, TourismContentType } from '@/types';
+
+const VALID_CONTENT_TYPES: TourismContentType[] = [12, 14, 39, 32, 38];
+function toContentType(value: unknown): TourismContentType {
+  const num = Number(value);
+  return VALID_CONTENT_TYPES.includes(num as TourismContentType)
+    ? (num as TourismContentType)
+    : 12;
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -46,15 +54,26 @@ export async function POST(request: NextRequest) {
 
   try {
     const body: Omit<FavoritePlace, 'savedAt'> = await request.json();
+    if (
+      typeof body?.placeId !== 'string' ||
+      !body.placeId.trim() ||
+      body.placeId.length > 128 ||
+      body.placeId.includes('/') ||
+      typeof body.title !== 'string' ||
+      !body.title.trim()
+    ) {
+      return NextResponse.json({ success: false, error: '유효하지 않은 장소 정보입니다.' }, { status: 400 });
+    }
+
     const { db } = getFirebaseAdmin();
 
     const placeData: Omit<FavoritePlace, 'placeId'> = {
-      title: body.title,
-      contentTypeId: body.contentTypeId,
-      mapX: body.mapX,
-      mapY: body.mapY,
-      firstimage: body.firstimage ?? '',
-      nearestStop: body.nearestStop,
+      title: body.title.trim(),
+      contentTypeId: toContentType(body.contentTypeId),
+      mapX: Number(body.mapX) || 0,
+      mapY: Number(body.mapY) || 0,
+      firstimage: typeof body.firstimage === 'string' ? body.firstimage : '',
+      nearestStop: typeof body.nearestStop === 'string' ? body.nearestStop : '',
       savedAt: new Date().toISOString(),
     };
 
@@ -62,13 +81,13 @@ export async function POST(request: NextRequest) {
       .collection('favorites')
       .doc(session.user.id)
       .collection('places')
-      .doc(body.placeId)
+      .doc(body.placeId.trim())
       .set(placeData);
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('[Favorites POST Error]', error);
-    return NextResponse.json({ success: false, error: error.message || '즐겨찾기 추가 실패' }, { status: 500 });
+    return NextResponse.json({ success: false, error: '즐겨찾기 추가 실패' }, { status: 500 });
   }
 }
 
@@ -81,13 +100,17 @@ export async function DELETE(request: NextRequest) {
 
   try {
     const { placeId } = await request.json();
+    if (typeof placeId !== 'string' || !placeId.trim() || placeId.length > 128 || placeId.includes('/')) {
+      return NextResponse.json({ success: false, error: '유효하지 않은 placeId입니다.' }, { status: 400 });
+    }
+
     const { db } = getFirebaseAdmin();
 
     await db
       .collection('favorites')
       .doc(session.user.id)
       .collection('places')
-      .doc(placeId)
+      .doc(placeId.trim())
       .delete();
 
     return NextResponse.json({ success: true });

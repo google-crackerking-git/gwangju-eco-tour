@@ -12,14 +12,6 @@ interface TourismMarkerProps {
   onSelect: () => void;
 }
 
-const CATEGORY_COLORS: Record<number, string> = {
-  12: '#1E3A8A',
-  14: '#7C3AED',
-  39: '#EA580C',
-  32: '#2D7A3A',
-  38: '#BE185D',
-};
-
 // 거리 계산 함수 (Haversine)
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371e3;
@@ -51,7 +43,7 @@ export default function TourismMarker({ place, isSelected, onSelect }: TourismMa
     }
   }, [isSelected, detailInfo, loading, place.contentId, place.title, place.addr1]);
 
-  const color = CATEGORY_COLORS[place.contentTypeId] ?? '#666666';
+  const color = CONTENT_TYPE_COLORS[place.contentTypeId] ?? '#666666';
   const icon = CONTENT_TYPE_ICONS[place.contentTypeId] ?? '📍';
   const petPolicy = getPetPolicy(place, detailInfo?.petInfo);
 
@@ -98,17 +90,19 @@ export default function TourismMarker({ place, isSelected, onSelect }: TourismMa
         <CustomOverlayMap position={{ lat: place.mapy, lng: place.mapx }} yAnchor={1.2} zIndex={30} clickable={true}>
           <div 
             className="bg-white rounded-xl shadow-xl overflow-hidden flex flex-col relative" 
-            style={{ width: '340px', maxHeight: '500px' }}
+            style={{ width: 'min(320px, calc(100vw - 2rem))', maxHeight: 'min(420px, 50dvh)' }}
             onWheel={(e) => e.stopPropagation()}
             onTouchMove={(e) => e.stopPropagation()}
           >
             {/* 닫기 버튼 */}
             <button
+              type="button"
+              aria-label="닫기"
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedTourism(null);
               }}
-              className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-black/60 transition-colors z-20 shadow-sm"
+              className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-20 shadow-sm"
             >
               ✕
             </button>

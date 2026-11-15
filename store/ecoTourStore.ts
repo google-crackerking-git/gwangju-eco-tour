@@ -46,6 +46,8 @@ interface EcoTourState {
   setSidebarOpen: (open: boolean) => void;
   isMobileSheetOpen: boolean;
   setMobileSheetOpen: (open: boolean) => void;
+  hasActiveNotice: boolean;
+  setHasActiveNotice: (active: boolean) => void;
 
   // ─── 초기화 ────────────────────────────────────
   reset: () => void;
@@ -118,6 +120,8 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
   setSidebarOpen: (open) => set({ isSidebarOpen: open }),
   isMobileSheetOpen: false,
   setMobileSheetOpen: (open) => set({ isMobileSheetOpen: open }),
+  hasActiveNotice: false,
+  setHasActiveNotice: (active) => set({ hasActiveNotice: active }),
 
   // 초기화
   reset: () => set({

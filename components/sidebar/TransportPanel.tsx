@@ -5,19 +5,27 @@ import { useEcoTourStore } from '@/store/ecoTourStore';
 import RouteList from './RouteList';
 import SubwayStationList from './SubwayStationList';
 import type { TourismContentType, SelectedStop } from '@/types';
-import { CONTENT_TYPE_ICONS, CONTENT_TYPE_LABELS } from '@/types';
+import { CONTENT_TYPE_COLORS, CONTENT_TYPE_ICONS, CONTENT_TYPE_LABELS } from '@/types';
 
 type TabType = 'bus' | 'subway';
 
 // Category filter config — order mirrors the store DEFAULT_CATEGORIES
 const CATEGORY_IDS: TourismContentType[] = [12, 14, 39, 32, 38];
 
+const CATEGORY_ACTIVE_BG: Record<TourismContentType, string> = {
+  12: '#DBEAFE',
+  14: '#EDE9FE',
+  39: '#FFEDD5',
+  32: '#D1FAE5',
+  38: '#FCE7F3',
+};
+
 interface TransportPanelProps {
   onStopSelect: (stop: SelectedStop) => void;
   mobileCompact?: boolean;
 }
 
-export default function TransportPanel({ onStopSelect, mobileCompact }: TransportPanelProps) {
+export default function TransportPanel({ onStopSelect, mobileCompact = false }: TransportPanelProps) {
   const [activeTab, setActiveTab] = useState<TabType>('bus');
   const { activeCategories, toggleCategory, setTransportMode } = useEcoTourStore();
 
@@ -27,45 +35,47 @@ export default function TransportPanel({ onStopSelect, mobileCompact }: Transpor
   }
 
   return (
-    <div className="flex h-full flex-col">
-      {/* ── Tab switcher ── */}
-      <div className="flex border-b border-gray-200 bg-white">
-        <button
-          type="button"
-          onClick={() => handleTabChange('bus')}
-          className="flex flex-1 items-center justify-center gap-1.5 py-3 text-sm font-bold transition-colors"
-          style={
-            activeTab === 'bus'
-              ? {
-                  color: '#1E3A8A',
-                  borderBottom: '2px solid #1E3A8A',
-                }
-              : { color: '#6B7280' }
-          }
-        >
-          <span>🚌</span>
-          버스
-        </button>
-        <button
-          type="button"
-          onClick={() => handleTabChange('subway')}
-          className="flex flex-1 items-center justify-center gap-1.5 py-3 text-sm font-bold transition-colors"
-          style={
-            activeTab === 'subway'
-              ? {
-                  color: '#7C3AED',
-                  borderBottom: '2px solid #7C3AED',
-                }
-              : { color: '#6B7280' }
-          }
-        >
-          <span>🚇</span>
-          지하철
-        </button>
+    <div className="flex h-full flex-col bg-slate-50/40">
+      {/* ── Segmented Pill Tab Switcher ── */}
+      <div className={`bg-white border-b border-slate-100 shrink-0 ${mobileCompact ? 'px-2.5 pt-2 pb-1.5' : 'px-3 pt-3 pb-2'}`}>
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => handleTabChange('bus')}
+            className={`flex items-center justify-center gap-1.5 rounded-xl font-bold transition-all ${
+              mobileCompact ? 'py-1.5 text-xs' : 'py-2 text-sm'
+            } ${
+              activeTab === 'bus'
+                ? 'bg-white text-blue-900 shadow-sm ring-1 ring-slate-200/70'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <span>🚌</span>
+            <span>시내버스</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange('subway')}
+            className={`flex items-center justify-center gap-1.5 rounded-xl font-bold transition-all ${
+              mobileCompact ? 'py-1.5 text-xs' : 'py-2 text-sm'
+            } ${
+              activeTab === 'subway'
+                ? 'bg-white text-purple-700 shadow-sm ring-1 ring-slate-200/70'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <span>🚇</span>
+            <span>도시철도</span>
+          </button>
+        </div>
       </div>
 
       {/* ── Category filter (관광지, 문화시설, 음식점, 숙박, 쇼핑) ── */}
-      <div className="flex gap-1.5 border-b border-gray-100 bg-white px-3 py-2">
+      <div
+        className={`grid grid-cols-5 gap-1 border-b border-slate-100 bg-white shrink-0 ${
+          mobileCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+        }`}
+      >
         {CATEGORY_IDS.map((id) => {
           const isActive = activeCategories.includes(id);
           return (
@@ -73,39 +83,25 @@ export default function TransportPanel({ onStopSelect, mobileCompact }: Transpor
               key={id}
               type="button"
               onClick={() => toggleCategory(id)}
-              className="flex flex-1 items-center justify-center gap-0.5 rounded-lg py-1.5 text-xs font-medium transition-all"
+              aria-pressed={isActive}
+              className={`flex items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-bold transition-all whitespace-nowrap border ${
+                isActive ? 'shadow-2xs' : 'border-slate-200/70'
+              }`}
               style={
                 isActive
                   ? {
-                      backgroundColor:
-                        id === 12
-                          ? '#DBEAFE'
-                          : id === 14
-                          ? '#EDE9FE'
-                          : id === 39
-                          ? '#FFEDD5'
-                          : id === 32
-                          ? '#D1FAE5'
-                          : '#FCE7F3',
-                      color:
-                        id === 12
-                          ? '#1E3A8A'
-                          : id === 14
-                          ? '#7C3AED'
-                          : id === 39
-                          ? '#EA580C'
-                          : id === 32
-                          ? '#2D7A3A'
-                          : '#BE185D',
+                      backgroundColor: CATEGORY_ACTIVE_BG[id],
+                      color: CONTENT_TYPE_COLORS[id],
+                      borderColor: `${CONTENT_TYPE_COLORS[id]}33`,
                     }
                   : {
-                      backgroundColor: '#F3F4F6',
-                      color: '#9CA3AF',
+                      backgroundColor: '#F8FAFC',
+                      color: '#94A3B8',
                     }
               }
             >
-              <span>{CONTENT_TYPE_ICONS[id]}</span>
-              {CONTENT_TYPE_LABELS[id]}
+              <span className="text-[11px]">{CONTENT_TYPE_ICONS[id]}</span>
+              <span className="truncate">{CONTENT_TYPE_LABELS[id]}</span>
             </button>
           );
         })}
@@ -119,12 +115,16 @@ export default function TransportPanel({ onStopSelect, mobileCompact }: Transpor
       </div>
 
       {/* ── 하단 팀 정보 및 출처 안내 ── */}
-      <div className="border-t border-gray-100 bg-gray-50/80 px-3 py-2 flex items-center justify-between text-[11px] text-gray-500 shrink-0">
+      <div
+        className={`border-t border-slate-100 bg-white px-3 flex items-center justify-between text-[11px] text-slate-500 shrink-0 ${
+          mobileCompact ? 'py-1.5' : 'py-2'
+        }`}
+      >
         <span>© 방송대 코드아이</span>
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event('openAbout'))}
-          className="text-blue-700 hover:text-blue-900 hover:underline font-medium flex items-center gap-1 transition-colors"
+          className="text-blue-700 hover:text-blue-900 hover:underline font-semibold flex items-center gap-1 transition-colors"
         >
           <span>ℹ️</span> 서비스 소개 및 출처
         </button>

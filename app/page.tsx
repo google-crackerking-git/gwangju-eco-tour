@@ -4,7 +4,6 @@
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useCallback, useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import TransportPanel from '@/components/sidebar/TransportPanel';
 import TourismInfoCard from '@/components/sidebar/TourismInfoCard';
@@ -36,12 +35,11 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
 
 export default function HomePage() {
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
-  const [hasActiveNotice, setHasActiveNotice] = useState(false);
-  const { data: session } = useSession();
+  const [isMobileTransportCollapsed, setIsMobileTransportCollapsed] = useState(false);
   const {
     selectedStop,
+    selectedBusRoute,
     nearbyTourism,
-    selectedTourism,
     setSelectedTourism,
     setNearbyTourism,
     setSelectedStop,
@@ -52,9 +50,10 @@ export default function HomePage() {
     activeCategories,
     setAllTourism,
     allTourism,
+    hasActiveNotice,
   } = useEcoTourStore();
 
-  // 초기 로딩 시 모든 관광지 데이터 미리 가져오기 및 활성 공지 확인
+  // 초기 로딩 시 모든 관광지 데이터 미리 가져오기 (활성 공지 여부는 NoticeModal과 스토어 공유)
   useEffect(() => {
     fetch('/api/tourism/all')
       .then(res => res.json())
@@ -64,15 +63,6 @@ export default function HomePage() {
         }
       })
       .catch(err => console.error('Failed to fetch all tourism data:', err));
-
-    fetch('/api/popups')
-      .then(res => res.json())
-      .then(data => {
-        if (data?.data) {
-          setHasActiveNotice(true);
-        }
-      })
-      .catch(() => {});
   }, [setAllTourism]);
 
   // 정류장/역 클릭 시 관광지 조회 (클라이언트 사이드에서 즉시 필터링)
@@ -113,55 +103,80 @@ export default function HomePage() {
       <AboutModal />
       {/* ─── 헤더 ──────────────────────────────────────────────── */}
       <header
-        className="flex items-center justify-between px-4 py-2 shadow-md z-50 shrink-0"
-        style={{ backgroundColor: '#1E3A8A' }}
+        className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2.5 shadow-lg border-b border-white/15 z-50 shrink-0"
+        style={{
+          background: 'linear-gradient(135deg, #162E6E 0%, #1E448A 58%, #216E4E 100%)',
+        }}
       >
-        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="flex items-center gap-2.5 text-left min-w-0 shrink-0 focus:outline-none group"
+          title="홈으로 새로고침"
+        >
           <Image
             src="/characters/1.기본형(정면).png"
             alt="오매나"
             width={36}
             height={36}
-            className="rounded-full bg-white/20"
+            className="rounded-full bg-white/20 ring-2 ring-white/30 shadow-sm shrink-0 group-hover:scale-105 transition-transform"
           />
-          <div>
-            <h1 className="text-white font-black text-base leading-tight">광주에코투어</h1>
-            <p className="text-blue-200 text-xs">친환경 광주 관광</p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h1 className="text-white font-black text-sm sm:text-base leading-tight tracking-tight truncate">
+                광주에코투어
+              </h1>
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-400/25 text-emerald-100 border border-emerald-300/30 tracking-wider">
+                ECO
+              </span>
+            </div>
+            <p className="text-blue-100/85 text-[10px] sm:text-xs truncate">
+              탄소중립 대중교통 여행 가이드
+            </p>
           </div>
-        </div>
-        <div className="flex items-center gap-1.5 md:gap-2">
+        </button>
+        <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
           <button
+            type="button"
             onClick={() => window.location.reload()}
-            className="text-white bg-white/20 hover:bg-white/30 px-2 py-1.5 md:px-3 md:py-1.5 rounded-full text-[11px] md:text-xs font-bold transition-colors flex items-center gap-1"
+            className="hidden md:flex text-white bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/15 px-3 py-1.5 rounded-full text-xs font-bold transition-all items-center gap-1"
           >
-            <span>🏠</span> <span className="hidden sm:inline">홈</span>
+            <span>🏠</span> <span>홈</span>
           </button>
-          <button 
+          <button
+            type="button"
             onClick={() => window.dispatchEvent(new Event('openTutorial'))}
-            className="text-white bg-white/20 hover:bg-white/30 px-2 py-1.5 md:px-3 md:py-1.5 rounded-full text-[11px] md:text-xs font-bold transition-colors flex items-center gap-1"
+            className="text-white bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/15 px-2.5 py-1.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1"
+            aria-label="사용법"
+            title="사용법"
           >
             <span>💡</span> <span className="hidden sm:inline">사용법</span>
           </button>
-          <button 
+          <button
+            type="button"
             onClick={() => window.dispatchEvent(new Event('openNotice'))}
-            className="relative text-white bg-white/20 hover:bg-white/30 px-2 py-1.5 md:px-3 md:py-1.5 rounded-full text-[11px] md:text-xs font-bold transition-colors flex items-center gap-1"
+            className="relative text-white bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/15 px-2.5 py-1.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1"
+            aria-label="공지사항"
             title="공지사항"
           >
             <span>📢</span> <span className="hidden sm:inline">공지사항</span>
             {hasActiveNotice && (
-              <span className="w-2 h-2 rounded-full bg-amber-400 absolute -top-0.5 -right-0.5 animate-pulse" />
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-blue-900 absolute -top-0.5 -right-0.5 animate-pulse" />
             )}
           </button>
-          <button 
+          <button
+            type="button"
             onClick={() => window.dispatchEvent(new Event('openAbout'))}
-            className="text-white bg-white/20 hover:bg-white/30 px-2 py-1.5 md:px-3 md:py-1.5 rounded-full text-[11px] md:text-xs font-bold transition-colors flex items-center gap-1"
+            className="hidden md:flex text-white bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/15 px-3 py-1.5 rounded-full text-xs font-bold transition-all items-center gap-1"
             title="서비스 소개"
           >
-            <span>ℹ️</span> <span className="hidden sm:inline">소개</span>
+            <span>ℹ️</span> <span>소개</span>
           </button>
           <a
             href="/minigame.html"
-            className="text-white bg-amber-500/80 hover:bg-amber-500 px-2 py-1.5 md:px-3 md:py-1.5 rounded-full text-[11px] md:text-xs font-bold transition-colors flex items-center gap-1 shadow-md border border-amber-400"
+            className="text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 px-2.5 py-1.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-extrabold transition-all flex items-center gap-1 shadow-md border border-amber-200/80"
+            aria-label="미니게임"
+            title="미니게임"
           >
             <span>🎮</span> <span className="hidden sm:inline">미니게임</span>
           </a>
@@ -174,24 +189,26 @@ export default function HomePage() {
         {/* 사이드바 (데스크탑/태블릿) */}
         <aside className={`hidden md:flex flex-col border-r border-gray-200 bg-white overflow-hidden shrink-0 transition-all duration-300 ease-in-out ${isDesktopSidebarOpen ? 'w-80 lg:w-96' : 'w-0 border-r-0 opacity-0'}`}>
           {/* 교통 선택 패널 */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 min-h-[220px] overflow-y-auto">
             <TransportPanel onStopSelect={handleStopSelect} />
           </div>
 
           {/* 관광지 정보 패널 */}
           {selectedStop && (
-            <div className="border-t border-gray-100 overflow-y-auto max-h-[55dvh]">
+            <div className="border-t-2 border-blue-100 overflow-y-auto max-h-[58dvh] bg-gray-50/40">
               <div className="p-3">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <p className="text-xs text-gray-500">선택된 정류장/역</p>
+                    <p className="text-[11px] text-gray-500 font-medium">선택된 정류장/역</p>
                     <p className="font-bold text-sm" style={{ color: '#1E3A8A' }}>
                       🚏 {selectedStop.name}
                     </p>
                   </div>
                   <button
+                    type="button"
+                    aria-label="선택된 정류장 닫기"
                     onClick={() => { setSelectedStop(null); setNearbyTourism([]); }}
-                    className="text-gray-400 hover:text-gray-600 text-sm"
+                    className="w-7 h-7 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 flex items-center justify-center text-xs transition-colors"
                   >
                     ✕
                   </button>
@@ -210,16 +227,18 @@ export default function HomePage() {
                 ) : filteredTourism.length === 0 ? (
                   <CharacterEmptyState type="no-tourism" />
                 ) : (
-                  <div className="space-y-3">
-                    <p className="text-xs text-gray-400">
-                      반경 250m 내 {filteredTourism.length}개 장소
-                    </p>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs text-gray-500">
+                      <span>반경 {selectedStop.type === 'subway' ? 500 : 300}m 내 {filteredTourism.length}개 장소</span>
+                      <span className="text-[11px] text-blue-600 font-medium">터치하여 상세보기</span>
+                    </div>
                     {filteredTourism.map((place) => (
                       <TourismInfoCard
                         key={place.contentId}
                         place={place}
                         nearestStopName={selectedStop.name}
                         onClose={() => setSelectedTourism(null)}
+                        compact
                       />
                     ))}
                   </div>
@@ -234,6 +253,8 @@ export default function HomePage() {
           <EcoTourMap onStopSelect={handleStopSelect} />
           {/* 데스크탑 사이드바 토글 버튼 */}
           <button
+            type="button"
+            aria-label={isDesktopSidebarOpen ? '사이드바 닫기' : '사이드바 열기'}
             onClick={() => setIsDesktopSidebarOpen(!isDesktopSidebarOpen)}
             className="hidden md:flex absolute top-1/2 -translate-y-1/2 left-0 z-40 w-5 h-12 bg-white border border-gray-200 border-l-0 rounded-r-md shadow-md items-center justify-center hover:bg-gray-50 text-gray-500 focus:outline-none transition-colors text-[10px]"
           >
@@ -244,29 +265,36 @@ export default function HomePage() {
 
       {/* ─── 모바일 하단 시트 ──────────────────────────────────── */}
       <div className="md:hidden">
-        {/* 모바일 하단 시트 핸들 */}
+        {/* 모바일 하단 시트 (정류장/역 선택 후) */}
         {selectedStop && (
           <div
-            className={`fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl z-40 transition-transform duration-300 ${
-              isMobileSheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-60px)]'
+            className={`fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl border-t border-gray-200 z-40 transition-transform duration-300 ${
+              isMobileSheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-64px)]'
             }`}
-            style={{ maxHeight: '55dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}
+            style={{ maxHeight: '58dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
             {/* 핸들 바 */}
             <div
-              className="flex flex-col items-center pt-3 pb-2 cursor-pointer"
+              className="flex flex-col items-center pt-2.5 pb-2 cursor-pointer select-none"
               onClick={() => setMobileSheetOpen(!isMobileSheetOpen)}
             >
               <div className="w-10 h-1 bg-gray-300 rounded-full mb-2" />
-              <div className="flex items-center justify-between w-full px-4">
-                <p className="font-bold text-sm" style={{ color: '#1E3A8A' }}>
-                  📍 {selectedStop.name} 주변 관광지
-                </p>
-                <div className="flex items-center gap-3">
-                  <span className="text-gray-400 text-xs font-medium">
+              <div className="flex items-center justify-between w-full px-4 gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className="font-bold text-sm truncate" style={{ color: '#1E3A8A' }}>
+                    📍 {selectedStop.name}
+                  </p>
+                  <span className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-900">
+                    {filteredTourism.length}곳
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-gray-500 text-xs font-medium px-2 py-1 rounded-lg bg-gray-100">
                     {isMobileSheetOpen ? '접기 ▼' : '펼치기 ▲'}
                   </span>
                   <button
+                    type="button"
+                    aria-label="선택된 정류장 닫기"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedStop(null);
@@ -282,7 +310,7 @@ export default function HomePage() {
             </div>
 
             {/* 관광지 목록 */}
-            <div className="overflow-y-auto px-4 pb-12" style={{ maxHeight: 'calc(55dvh - 60px - env(safe-area-inset-bottom))' }}>
+            <div className="overflow-y-auto px-3 pb-10 bg-gray-50/40" style={{ maxHeight: 'calc(58dvh - 64px - env(safe-area-inset-bottom))' }}>
               {isTourismLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <Image
@@ -296,13 +324,17 @@ export default function HomePage() {
               ) : filteredTourism.length === 0 ? (
                 <CharacterEmptyState type="no-tourism" />
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2.5 pt-2">
+                  <p className="text-[11px] text-gray-500 px-1">
+                    반경 {selectedStop.type === 'subway' ? 500 : 300}m 내 장소 (카드를 눌러 상세 보기)
+                  </p>
                   {filteredTourism.map((place) => (
                     <TourismInfoCard
                       key={place.contentId}
                       place={place}
                       nearestStopName={selectedStop.name}
                       onClose={() => setSelectedTourism(null)}
+                      compact
                     />
                   ))}
                 </div>
@@ -311,16 +343,34 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 모바일 하단 교통 패널 */}
+        {/* 모바일 하단 교통 패널 (접기/펼치기 가능) */}
         {!selectedStop && (
           <div
-            className="fixed inset-x-0 bottom-0 bg-white border-t border-gray-200 z-40 flex flex-col"
-            style={{ 
-              height: '45dvh', 
-              paddingBottom: 'env(safe-area-inset-bottom)' 
+            className="fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_35px_rgba(15,23,42,0.16)] border-t border-slate-200/80 z-40 flex flex-col transition-all duration-300"
+            style={{
+              height: isMobileTransportCollapsed ? 'calc(54px + env(safe-area-inset-bottom))' : '49dvh',
+              paddingBottom: 'env(safe-area-inset-bottom)',
             }}
           >
-            <div className="flex-1 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setIsMobileTransportCollapsed(!isMobileTransportCollapsed)}
+              className="w-full pt-2 pb-2 px-4 flex flex-col items-center border-b border-slate-100 shrink-0 bg-white rounded-t-3xl"
+            >
+              <span className="w-9 h-1 rounded-full bg-slate-300 mb-1.5" />
+              <div className="w-full flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
+                  <span>🚌</span>
+                  {selectedBusRoute
+                    ? `${selectedBusRoute.routeNo}번 노선 선택됨`
+                    : '버스 노선 · 지하철역 선택'}
+                </span>
+                <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full shrink-0">
+                  {isMobileTransportCollapsed ? '열기 ▲' : '지도 크게 ▼'}
+                </span>
+              </div>
+            </button>
+            <div className={`flex-1 overflow-hidden ${isMobileTransportCollapsed ? 'hidden' : 'block'}`}>
               <TransportPanel onStopSelect={handleStopSelect} mobileCompact />
             </div>
           </div>

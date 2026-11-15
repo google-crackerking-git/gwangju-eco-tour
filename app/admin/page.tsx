@@ -1,9 +1,13 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import Image from 'next/image';
 import type { PopupItem, PopupBadge } from '@/types/popup';
 import { BADGE_COLOR_MAP } from '@/types/popup';
+import {
+  isPopupWithinPeriod,
+  sanitizePopupUrl,
+  toLocalDateTimeInputValue,
+} from '@/lib/popup-utils';
 
 const BADGE_OPTIONS: PopupBadge[] = ['안내', '공지', '업데이트', '중요', '이벤트', '점검'];
 
@@ -16,10 +20,18 @@ export default function AdminPage() {
   // 팝업 목록 및 상태
   const [popups, setPopups] = useState<PopupItem[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(false);
+  const [listError, setListError] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'scheduled' | 'inactive'>('all');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // 등록/수정 모달 상태
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPopup, setEditingPopup] = useState<PopupItem | null>(null);
+  const [formError, setFormError] = useState('');
+  const [formImageError, setFormImageError] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     badge: '안내' as PopupBadge,
@@ -36,40 +48,81 @@ export default function AdminPage() {
 
   // 미리보기 모달 상태
   const [previewPopup, setPreviewPopup] = useState<PopupItem | null>(null);
+  const [previewImageError, setPreviewImageError] = useState(false);
+
+  // 팝업 목록 가져오기
+  const fetchPopups = useCallback(async () => {
+    setIsLoadingList(true);
+    setListError('');
+    try {
+      const res = await fetch('/api/admin/popups');
+      if (res.status === 401) {
+        setIsAuthenticated(false);
+        setPopups([]);
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data)) {
+        setPopups(data.data);
+      } else {
+        setListError(data.error || '팝업 목록을 불러오지 못했습니다.');
+      }
+    } catch (e) {
+      console.error(e);
+      setListError('팝업 목록을 불러오는 중 오류가 발생했습니다.');
+    } finally {
+      setIsLoadingList(false);
+    }
+  }, []);
 
   // 인증 상태 확인
   const checkAuth = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/check');
+      if (!res.ok) {
+        setIsAuthenticated(false);
+        return;
+      }
       const data = await res.json();
-      setIsAuthenticated(Boolean(data.authenticated));
-      if (data.authenticated) {
+      const authenticated = Boolean(data.authenticated);
+      setIsAuthenticated(authenticated);
+      if (authenticated) {
         fetchPopups();
       }
     } catch {
       setIsAuthenticated(false);
     }
-  }, []);
+  }, [fetchPopups]);
 
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
 
-  // 팝업 목록 가져오기
-  const fetchPopups = async () => {
-    setIsLoadingList(true);
-    try {
-      const res = await fetch('/api/admin/popups');
-      const data = await res.json();
-      if (data.success) {
-        setPopups(data.data);
+  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!isFormOpen && !previewPopup && !deleteTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (deleteTarget) setDeleteTarget(null);
+        else if (previewPopup) setPreviewPopup(null);
+        else if (isFormOpen) setIsFormOpen(false);
       }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsLoadingList(false);
-    }
-  };
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFormOpen, previewPopup, deleteTarget]);
 
   // 로그인 처리
   const handleLogin = async (e: React.FormEvent) => {
@@ -120,36 +173,52 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: updatedStatus }),
       });
+      if (res.status === 401) {
+        setIsAuthenticated(false);
+        return;
+      }
       if (res.ok) {
         setPopups((prev) =>
           prev.map((p) => (p.id === popup.id ? { ...p, isActive: updatedStatus } : p))
         );
+        showToast(updatedStatus ? '팝업이 활성화되었습니다.' : '팝업이 비활성화되었습니다.');
       } else {
-        alert('상태 변경에 실패했습니다.');
+        showToast('상태 변경에 실패했습니다.', 'error');
       }
     } catch {
-      alert('오류가 발생했습니다.');
+      showToast('상태 변경 중 네트워크 오류가 발생했습니다.', 'error');
     }
   };
 
-  // 팝업 삭제
-  const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`'${title}' 팝업을 정말 삭제하시겠습니까?`)) return;
-
+  // 팝업 삭제 확인 실행
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      const res = await fetch(`/api/admin/popups/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/admin/popups/${deleteTarget.id}`, { method: 'DELETE' });
+      if (res.status === 401) {
+        setDeleteTarget(null);
+        setIsAuthenticated(false);
+        return;
+      }
       if (res.ok) {
-        setPopups((prev) => prev.filter((p) => p.id !== id));
+        setPopups((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+        showToast('팝업이 삭제되었습니다.');
+        setDeleteTarget(null);
       } else {
-        alert('삭제에 실패했습니다.');
+        showToast('삭제에 실패했습니다.', 'error');
       }
     } catch {
-      alert('오류가 발생했습니다.');
+      showToast('삭제 중 오류가 발생했습니다.', 'error');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   // 등록/수정 폼 열기
   const openForm = (popup?: PopupItem) => {
+    setFormError('');
+    setFormImageError(false);
     if (popup) {
       setEditingPopup(popup);
       setFormData({
@@ -160,8 +229,8 @@ export default function AdminPage() {
         imageAlt: popup.imageAlt || '',
         linkUrl: popup.linkUrl || '',
         linkLabel: popup.linkLabel || '자세히 보기',
-        startDate: popup.startDate ? popup.startDate.slice(0, 16) : '',
-        endDate: popup.endDate ? popup.endDate.slice(0, 16) : '',
+        startDate: toLocalDateTimeInputValue(popup.startDate),
+        endDate: toLocalDateTimeInputValue(popup.endDate),
         isActive: popup.isActive,
       });
     } else {
@@ -185,23 +254,44 @@ export default function AdminPage() {
   // 폼 제출 (등록 또는 수정)
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
+
     if (!formData.title.trim()) {
-      alert('팝업 제목을 입력해주세요.');
+      setFormError('팝업 제목을 입력해주세요.');
+      return;
+    }
+
+    const safeImageUrl = sanitizePopupUrl(formData.imageUrl);
+    if (safeImageUrl === null) {
+      setFormError('이미지 URL은 http://, https:// 또는 /로 시작하는 올바른 경로여야 합니다.');
+      return;
+    }
+
+    const safeLinkUrl = sanitizePopupUrl(formData.linkUrl);
+    if (safeLinkUrl === null) {
+      setFormError('이동 링크 URL은 http://, https:// 또는 /로 시작하는 올바른 경로여야 합니다.');
+      return;
+    }
+
+    const startIso = formData.startDate ? new Date(formData.startDate).toISOString() : '';
+    const endIso = formData.endDate ? new Date(formData.endDate).toISOString() : '';
+    if (startIso && endIso && new Date(startIso) > new Date(endIso)) {
+      setFormError('게시 종료일시는 시작일시보다 같거나 늦어야 합니다.');
       return;
     }
 
     setIsSubmitting(true);
     try {
       const payload = {
-        title: formData.title,
+        title: formData.title.trim(),
         badge: formData.badge,
         content: formData.content.split('\n').filter((l) => l.trim()),
-        imageUrl: formData.imageUrl,
-        imageAlt: formData.imageAlt || `${formData.title} 포스터`,
-        linkUrl: formData.linkUrl,
-        linkLabel: formData.linkLabel,
-        startDate: formData.startDate ? new Date(formData.startDate).toISOString() : '',
-        endDate: formData.endDate ? new Date(formData.endDate).toISOString() : '',
+        imageUrl: safeImageUrl,
+        imageAlt: formData.imageAlt.trim() || `${formData.title.trim()} 포스터`,
+        linkUrl: safeLinkUrl,
+        linkLabel: formData.linkLabel.trim() || '자세히 보기',
+        startDate: startIso,
+        endDate: endIso,
         isActive: formData.isActive,
       };
 
@@ -214,15 +304,22 @@ export default function AdminPage() {
         body: JSON.stringify(payload),
       });
 
+      if (res.status === 401) {
+        setIsFormOpen(false);
+        setIsAuthenticated(false);
+        return;
+      }
+
       if (res.ok) {
         setIsFormOpen(false);
         fetchPopups();
+        showToast(editingPopup ? '팝업이 수정되었습니다.' : '새 팝업이 등록되었습니다.');
       } else {
-        const err = await res.json();
-        alert(err.error || '저장에 실패했습니다.');
+        const err = await res.json().catch(() => ({}));
+        setFormError(err.error || '저장에 실패했습니다.');
       }
     } catch {
-      alert('요청 처리 중 오류가 발생했습니다.');
+      setFormError('요청 처리 중 오류가 발생했습니다.');
     } finally {
       setIsSubmitting(false);
     }
@@ -297,12 +394,27 @@ export default function AdminPage() {
   // 2. 인증 완료 화면: 팝업 관리 대시보드
   // ─────────────────────────────────────────────────────────────
   const now = new Date();
-  const activeCount = popups.filter((p) => {
-    if (!p.isActive) return false;
-    if (p.startDate && new Date(p.startDate) > now) return false;
-    if (p.endDate && new Date(p.endDate) < now) return false;
+  const activeCount = popups.filter((p) => p.isActive && isPopupWithinPeriod(p, now)).length;
+  const scheduledCount = popups.filter((p) => p.isActive && !isPopupWithinPeriod(p, now)).length;
+  const inactiveCount = popups.filter((p) => !p.isActive).length;
+
+  const filteredPopups = popups.filter((p) => {
+    const inPeriod = isPopupWithinPeriod(p, now);
+    if (statusFilter === 'active' && !(p.isActive && inPeriod)) return false;
+    if (statusFilter === 'scheduled' && !(p.isActive && !inPeriod)) return false;
+    if (statusFilter === 'inactive' && p.isActive) return false;
+    if (searchKeyword.trim()) {
+      const kw = searchKeyword.trim().toLowerCase();
+      const matchTitle = p.title.toLowerCase().includes(kw);
+      const matchContent = p.content?.some((c) => c.toLowerCase().includes(kw));
+      if (!matchTitle && !matchContent) return false;
+    }
     return true;
-  }).length;
+  });
+
+  const formSafeImageUrl = formData.imageUrl ? sanitizePopupUrl(formData.imageUrl) : '';
+  const previewImageUrl = previewPopup?.imageUrl ? sanitizePopupUrl(previewPopup.imageUrl) : '';
+  const previewLinkUrl = previewPopup?.linkUrl ? sanitizePopupUrl(previewPopup.linkUrl) : '';
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -334,23 +446,35 @@ export default function AdminPage() {
       </header>
 
       {/* ── 본문 컨텐츠 ── */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6 space-y-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
+        {toast && (
+          <div
+            role="status"
+            className={`fixed bottom-5 right-5 z-[70] px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3 duration-200 ${
+              toast.type === 'error' ? 'bg-red-600' : 'bg-slate-900'
+            }`}
+          >
+            <span>{toast.type === 'error' ? '⚠️' : '✅'}</span>
+            <span>{toast.message}</span>
+          </div>
+        )}
+
         {/* 상단 통계 & 액션 바 */}
-        <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3 sm:gap-6">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+          <div className="grid grid-cols-3 gap-3 sm:flex sm:items-center sm:gap-6">
             <div>
-              <p className="text-xs text-slate-500 font-medium">전체 등록 팝업</p>
-              <p className="text-2xl font-black text-slate-900">{popups.length}개</p>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium">전체 팝업</p>
+              <p className="text-xl sm:text-2xl font-black text-slate-900">{popups.length}개</p>
             </div>
-            <div className="h-8 w-px bg-slate-200" />
+            <div className="hidden sm:block h-8 w-px bg-slate-200" />
             <div>
-              <p className="text-xs text-slate-500 font-medium">현재 노출 중(ON)</p>
-              <p className="text-2xl font-black text-emerald-600">{activeCount}개</p>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium">노출 중(ON)</p>
+              <p className="text-xl sm:text-2xl font-black text-emerald-600">{activeCount}개</p>
             </div>
-            <div className="h-8 w-px bg-slate-200" />
+            <div className="hidden sm:block h-8 w-px bg-slate-200" />
             <div>
-              <p className="text-xs text-slate-500 font-medium">비활성(OFF)</p>
-              <p className="text-2xl font-black text-slate-400">{popups.length - activeCount}개</p>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium">대기·비활성</p>
+              <p className="text-xl sm:text-2xl font-black text-slate-400">{scheduledCount + inactiveCount}개</p>
             </div>
           </div>
 
@@ -362,149 +486,281 @@ export default function AdminPage() {
           </button>
         </div>
 
-        {/* 팝업 목록 테이블 */}
+        {/* 팝업 목록 카드/테이블 */}
         <div className="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="font-bold text-sm text-slate-800">등록된 팝업 목록</h2>
-            <button
-              onClick={fetchPopups}
-              className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1"
-            >
-              <span>🔄</span> 새로고침
-            </button>
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold text-sm text-slate-800">등록된 팝업 목록</h2>
+              <button
+                onClick={fetchPopups}
+                className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                <span>🔄</span> 새로고침
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {[
+                  { key: 'all', label: `전체 (${popups.length})` },
+                  { key: 'active', label: `노출 중 (${activeCount})` },
+                  { key: 'scheduled', label: `기간 대기 (${scheduledCount})` },
+                  { key: 'inactive', label: `비활성 (${inactiveCount})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.key as typeof statusFilter)}
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition-colors ${
+                      statusFilter === tab.key
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
+                placeholder="제목·내용 검색..."
+                className="w-full sm:w-56 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500 text-xs"
+                aria-label="팝업 검색"
+              />
+            </div>
           </div>
+
+          {listError && (
+            <div className="mx-4 sm:mx-5 mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+              ⚠️ {listError}
+            </div>
+          )}
 
           {isLoadingList ? (
             <div className="p-12 text-center text-slate-400 text-sm">목록을 불러오는 중...</div>
-          ) : popups.length === 0 ? (
-            <div className="p-16 text-center text-slate-400 space-y-2">
+          ) : filteredPopups.length === 0 ? (
+            <div className="p-12 sm:p-16 text-center text-slate-400 space-y-2">
               <span className="text-4xl block">📭</span>
-              <p className="font-medium text-slate-600">등록된 팝업이 없습니다.</p>
+              <p className="font-medium text-slate-600">
+                {popups.length === 0 ? '등록된 팝업이 없습니다.' : '조건에 맞는 팝업이 없습니다.'}
+              </p>
               <p className="text-xs text-slate-400">
-                &apos;새 팝업 등록&apos; 버튼을 눌러 이용자들에게 안내할 공지 팝업을 만들어보세요.
+                {popups.length === 0
+                  ? "'새 팝업 등록' 버튼을 눌러 이용자들에게 안내할 공지 팝업을 만들어보세요."
+                  : '검색어나 상태 필터를 변경해 보세요.'}
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-600">
-                <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase border-b border-slate-100">
-                  <tr>
-                    <th className="px-5 py-3">노출 상태</th>
-                    <th className="px-3 py-3">구분</th>
-                    <th className="px-4 py-3">제목 및 본문 요약</th>
-                    <th className="px-3 py-3">게시 기간</th>
-                    <th className="px-3 py-3">첨부</th>
-                    <th className="px-5 py-3 text-right">관리</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {popups.map((popup) => {
-                    const isPeriodValid =
-                      (!popup.startDate || new Date(popup.startDate) <= now) &&
-                      (!popup.endDate || new Date(popup.endDate) >= now);
-                    const isCurrentlyShowing = popup.isActive && isPeriodValid;
-
-                    return (
-                      <tr key={popup.id} className="hover:bg-slate-50/70 transition-colors">
-                        {/* 상태 스위치 */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <button
-                            onClick={() => handleToggleActive(popup)}
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all shadow-xs flex items-center gap-1.5 ${
-                              isCurrentlyShowing
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                : popup.isActive && !isPeriodValid
-                                ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                                : 'bg-slate-100 text-slate-500 border border-slate-300'
-                            }`}
-                            title="클릭하여 노출 활성/비활성화 전환"
-                          >
-                            <span
-                              className={`w-2 h-2 rounded-full ${
-                                isCurrentlyShowing
-                                  ? 'bg-emerald-500 animate-pulse'
-                                  : popup.isActive
-                                  ? 'bg-amber-500'
-                                  : 'bg-slate-400'
-                              }`}
-                            />
-                            {isCurrentlyShowing
-                              ? '노출 중 (ON)'
-                              : popup.isActive
-                              ? '기간 외 대기'
-                              : '비활성 (OFF)'}
-                          </button>
-                        </td>
-
-                        {/* 구분 뱃지 */}
-                        <td className="px-3 py-4 whitespace-nowrap">
+            <>
+              {/* 모바일 카드 리스트 */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {filteredPopups.map((popup) => {
+                  const isPeriodValid = isPopupWithinPeriod(popup, now);
+                  const isCurrentlyShowing = popup.isActive && isPeriodValid;
+                  return (
+                    <div key={popup.id} className="p-4 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                               popup.badgeColor || 'bg-blue-600 text-white'
                             }`}
                           >
                             {popup.badge}
                           </span>
-                        </td>
+                          {popup.imageUrl && <span className="text-xs" title="이미지 첨부됨">🖼️</span>}
+                          {popup.linkUrl && <span className="text-xs" title="링크 연결됨">🔗</span>}
+                        </div>
+                        <button
+                          onClick={() => handleToggleActive(popup)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5 shrink-0 ${
+                            isCurrentlyShowing
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                              : popup.isActive && !isPeriodValid
+                              ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                              : 'bg-slate-100 text-slate-500 border border-slate-300'
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              isCurrentlyShowing
+                                ? 'bg-emerald-500 animate-pulse'
+                                : popup.isActive
+                                ? 'bg-amber-500'
+                                : 'bg-slate-400'
+                            }`}
+                          />
+                          {isCurrentlyShowing ? '노출 중' : popup.isActive ? '기간 대기' : '비활성'}
+                        </button>
+                      </div>
 
-                        {/* 제목 및 내용 */}
-                        <td className="px-4 py-4 max-w-xs">
-                          <p className="font-bold text-slate-900 truncate">{popup.title}</p>
-                          <p className="text-slate-400 text-[11px] truncate mt-0.5">
-                            {popup.content?.join(' ') || '본문 없음'}
-                          </p>
-                        </td>
+                      <div>
+                        <p className="font-bold text-sm text-slate-900 leading-snug">{popup.title}</p>
+                        <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">
+                          {popup.content?.join(' ') || '본문 없음'}
+                        </p>
+                      </div>
 
-                        {/* 게시 기간 */}
-                        <td className="px-3 py-4 whitespace-nowrap text-[11px] text-slate-500">
-                          {popup.startDate || popup.endDate ? (
-                            <div>
-                              <p>{popup.startDate ? popup.startDate.slice(0, 10) : '즉시'}</p>
-                              <p>~ {popup.endDate ? popup.endDate.slice(0, 10) : '종료 시까지'}</p>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400">상시 노출</span>
-                          )}
-                        </td>
-
-                        {/* 이미지/링크 첨부 여부 */}
-                        <td className="px-3 py-4 whitespace-nowrap text-[11px]">
-                          <div className="flex items-center gap-1.5">
-                            {popup.imageUrl && <span title="이미지 첨부됨">🖼️</span>}
-                            {popup.linkUrl && <span title="링크 연결됨">🔗</span>}
-                            {!popup.imageUrl && !popup.linkUrl && (
-                              <span className="text-slate-300">-</span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* 액션 버튼 */}
-                        <td className="px-5 py-4 whitespace-nowrap text-right space-x-1.5">
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[11px] text-slate-400">
+                          {popup.startDate || popup.endDate
+                            ? `${popup.startDate ? popup.startDate.slice(0, 10) : '즉시'} ~ ${popup.endDate ? popup.endDate.slice(0, 10) : '상시'}`
+                            : '상시 노출'}
+                        </span>
+                        <div className="flex items-center gap-1.5 text-xs">
                           <button
-                            onClick={() => setPreviewPopup(popup)}
-                            className="px-2.5 py-1 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg font-medium transition-colors"
+                            onClick={() => {
+                              setPreviewImageError(false);
+                              setPreviewPopup(popup);
+                            }}
+                            className="px-2.5 py-1.5 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg font-medium"
                           >
                             미리보기
                           </button>
                           <button
                             onClick={() => openForm(popup)}
-                            className="px-2.5 py-1 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg font-medium transition-colors"
+                            className="px-2.5 py-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg font-medium"
                           >
                             수정
                           </button>
                           <button
-                            onClick={() => handleDelete(popup.id, popup.title)}
-                            className="px-2.5 py-1 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg font-medium transition-colors"
+                            onClick={() => setDeleteTarget({ id: popup.id, title: popup.title })}
+                            className="px-2.5 py-1.5 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg font-medium"
                           >
                             삭제
                           </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 데스크탑 테이블 */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs text-slate-600">
+                  <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase border-b border-slate-100">
+                    <tr>
+                      <th className="px-5 py-3">노출 상태</th>
+                      <th className="px-3 py-3">구분</th>
+                      <th className="px-4 py-3">제목 및 본문 요약</th>
+                      <th className="px-3 py-3">게시 기간</th>
+                      <th className="px-3 py-3">첨부</th>
+                      <th className="px-5 py-3 text-right">관리</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredPopups.map((popup) => {
+                      const isPeriodValid = isPopupWithinPeriod(popup, now);
+                      const isCurrentlyShowing = popup.isActive && isPeriodValid;
+
+                      return (
+                        <tr key={popup.id} className="hover:bg-slate-50/70 transition-colors">
+                          {/* 상태 스위치 */}
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <button
+                              onClick={() => handleToggleActive(popup)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all shadow-xs flex items-center gap-1.5 ${
+                                isCurrentlyShowing
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                  : popup.isActive && !isPeriodValid
+                                  ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                                  : 'bg-slate-100 text-slate-500 border border-slate-300'
+                              }`}
+                              title="클릭하여 노출 활성/비활성화 전환"
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full ${
+                                  isCurrentlyShowing
+                                    ? 'bg-emerald-500 animate-pulse'
+                                    : popup.isActive
+                                    ? 'bg-amber-500'
+                                    : 'bg-slate-400'
+                                }`}
+                              />
+                              {isCurrentlyShowing
+                                ? '노출 중 (ON)'
+                                : popup.isActive
+                                ? '기간 외 대기'
+                                : '비활성 (OFF)'}
+                            </button>
+                          </td>
+
+                          {/* 구분 뱃지 */}
+                          <td className="px-3 py-4 whitespace-nowrap">
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                popup.badgeColor || 'bg-blue-600 text-white'
+                              }`}
+                            >
+                              {popup.badge}
+                            </span>
+                          </td>
+
+                          {/* 제목 및 내용 */}
+                          <td className="px-4 py-4 max-w-xs">
+                            <p className="font-bold text-slate-900 truncate">{popup.title}</p>
+                            <p className="text-slate-400 text-[11px] truncate mt-0.5">
+                              {popup.content?.join(' ') || '본문 없음'}
+                            </p>
+                          </td>
+
+                          {/* 게시 기간 */}
+                          <td className="px-3 py-4 whitespace-nowrap text-[11px] text-slate-500">
+                            {popup.startDate || popup.endDate ? (
+                              <div>
+                                <p>{popup.startDate ? popup.startDate.slice(0, 10) : '즉시'}</p>
+                                <p>~ {popup.endDate ? popup.endDate.slice(0, 10) : '종료 시까지'}</p>
+                              </div>
+                            ) : (
+                              <span className="text-slate-400">상시 노출</span>
+                            )}
+                          </td>
+
+                          {/* 이미지/링크 첨부 여부 */}
+                          <td className="px-3 py-4 whitespace-nowrap text-[11px]">
+                            <div className="flex items-center gap-1.5">
+                              {popup.imageUrl && <span title="이미지 첨부됨">🖼️</span>}
+                              {popup.linkUrl && <span title="링크 연결됨">🔗</span>}
+                              {!popup.imageUrl && !popup.linkUrl && (
+                                <span className="text-slate-300">-</span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* 액션 버튼 */}
+                          <td className="px-5 py-4 whitespace-nowrap text-right space-x-1.5">
+                            <button
+                              onClick={() => {
+                                setPreviewImageError(false);
+                                setPreviewPopup(popup);
+                              }}
+                              className="px-2.5 py-1 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg font-medium transition-colors"
+                            >
+                              미리보기
+                            </button>
+                            <button
+                              onClick={() => openForm(popup)}
+                              className="px-2.5 py-1 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg font-medium transition-colors"
+                            >
+                              수정
+                            </button>
+                            <button
+                              onClick={() => setDeleteTarget({ id: popup.id, title: popup.title })}
+                              className="px-2.5 py-1 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg font-medium transition-colors"
+                            >
+                              삭제
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </main>
@@ -588,10 +844,36 @@ export default function AdminPage() {
                 <input
                   type="text"
                   value={formData.imageUrl}
-                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                  onChange={(e) => {
+                    setFormImageError(false);
+                    setFormData({ ...formData, imageUrl: e.target.value });
+                  }}
                   placeholder="https://... 또는 /notice/banner.jpg"
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-600 text-xs"
                 />
+                {formData.imageUrl.trim() && (
+                  <div className="mt-2 p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-3">
+                    {formSafeImageUrl && !formImageError ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={formSafeImageUrl}
+                          alt="포스터 썸네일 미리보기"
+                          onError={() => setFormImageError(true)}
+                          className="w-16 h-16 object-cover rounded-lg border border-slate-200 bg-white shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-emerald-700">이미지 미리보기 정상 로드됨</p>
+                          <p className="text-[11px] text-slate-500 truncate">{formSafeImageUrl}</p>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-red-600 font-medium text-[11px]">
+                        ⚠️ 이미지를 불러올 수 없거나 올바르지 않은 URL 형식입니다.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* 링크 연동 */}
@@ -657,6 +939,13 @@ export default function AdminPage() {
                   체크 해제 시 게시 기간과 상관없이 메인 화면에 노출되지 않습니다.
                 </p>
               </div>
+
+              {/* 폼 에러 안내 */}
+              {formError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 font-medium">
+                  ⚠️ {formError}
+                </div>
+              )}
 
               {/* 폼 액션 버튼 */}
               <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -732,13 +1021,14 @@ export default function AdminPage() {
                 </h3>
               </div>
 
-              {previewPopup.imageUrl && (
+              {previewImageUrl && !previewImageError && (
                 <div className="relative w-full h-56 rounded-2xl overflow-hidden bg-gray-200 border border-gray-100 shadow-sm">
-                  <Image
-                    src={previewPopup.imageUrl}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewImageUrl}
                     alt={previewPopup.imageAlt || '팝업 포스터'}
-                    fill
-                    className="object-cover"
+                    onError={() => setPreviewImageError(true)}
+                    className="w-full h-full object-cover"
                   />
                 </div>
               )}
@@ -749,11 +1039,11 @@ export default function AdminPage() {
                 ))}
               </div>
 
-              {previewPopup.linkUrl && (
+              {previewLinkUrl && (
                 <a
-                  href={previewPopup.linkUrl}
+                  href={previewLinkUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="block w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-center rounded-xl shadow-sm text-sm"
                 >
                   🔗 {previewPopup.linkLabel || '자세히 보기'}
@@ -769,6 +1059,48 @@ export default function AdminPage() {
                 className="bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg font-bold"
               >
                 닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ─────────────────────────────────────────────────────────────
+          5. 삭제 확인 모달
+      ───────────────────────────────────────────────────────────── */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={() => !isDeleting && setDeleteTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="팝업 삭제 확인"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h3 className="font-bold text-base text-slate-900">팝업 삭제 확인</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                <strong className="text-slate-900">&apos;{deleteTarget.title}&apos;</strong> 팝업을 정말 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-50"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={confirmDelete}
+                className="px-4 py-2 text-xs font-bold rounded-xl bg-red-600 hover:bg-red-700 text-white disabled:opacity-50"
+              >
+                {isDeleting ? '삭제 중...' : '삭제하기'}
               </button>
             </div>
           </div>

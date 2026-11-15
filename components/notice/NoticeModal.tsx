@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import type { PopupItem } from '@/types/popup';
+import { sanitizePopupUrl } from '@/lib/popup-utils';
+import { useEcoTourStore } from '@/store/ecoTourStore';
 
 export default function NoticeModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -10,14 +12,18 @@ export default function NoticeModal() {
   const [activePopup, setActivePopup] = useState<PopupItem | null>(null);
   const [isZoomed, setIsZoomed] = useState(false);
   const [hasChecked, setHasChecked] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const setHasActiveNotice = useEcoTourStore((s) => s.setHasActiveNotice);
 
   // 1. 활성 팝업 조회 및 자동 노출 검사
   useEffect(() => {
     fetch('/api/popups')
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data) => {
         const popup: PopupItem | null = data?.data || null;
         setActivePopup(popup);
+        setImageError(false);
+        setHasActiveNotice(Boolean(popup));
         setHasChecked(true);
 
         if (popup) {
@@ -39,6 +45,7 @@ export default function NoticeModal() {
       })
       .catch((err) => {
         console.error('Failed to fetch active popup:', err);
+        setHasActiveNotice(false);
         setHasChecked(true);
         window.dispatchEvent(new Event('checkOnboarding'));
       });
@@ -51,9 +58,9 @@ export default function NoticeModal() {
 
     window.addEventListener('openNotice', handleOpenNotice);
     return () => window.removeEventListener('openNotice', handleOpenNotice);
-  }, []);
+  }, [setHasActiveNotice]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (dontShowAgain && activePopup) {
       try {
         const storageKey = `ecotour_hide_popup_${activePopup.id}`;
@@ -65,9 +72,24 @@ export default function NoticeModal() {
     setIsOpen(false);
     // 공지 팝업이 닫히면 온보딩 팝업 검사
     window.dispatchEvent(new Event('checkOnboarding'));
-  };
+  }, [dontShowAgain, activePopup]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isZoomed) setIsZoomed(false);
+        else handleClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isZoomed, handleClose]);
 
   if (!isOpen || !hasChecked) return null;
+
+  const safeImageUrl = activePopup?.imageUrl ? sanitizePopupUrl(activePopup.imageUrl) : '';
+  const safeLinkUrl = activePopup?.linkUrl ? sanitizePopupUrl(activePopup.linkUrl) : '';
 
   return (
     <>
@@ -76,6 +98,9 @@ export default function NoticeModal() {
         onClick={handleClose}
       >
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="광주에코투어 공지사항"
           className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-150"
           onClick={(e) => e.stopPropagation()}
         >
@@ -124,19 +149,18 @@ export default function NoticeModal() {
                 </div>
 
                 {/* 포스터 이미지 */}
-                {activePopup.imageUrl && (
+                {safeImageUrl && !imageError && (
                   <div className="space-y-1.5">
                     <div
                       onClick={() => setIsZoomed(true)}
                       className="relative group cursor-pointer overflow-hidden rounded-2xl border border-gray-200 bg-black/5 hover:border-blue-400 transition-all shadow-xs"
                     >
-                      <Image
-                        src={activePopup.imageUrl}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={safeImageUrl}
                         alt={activePopup.imageAlt || '공지사항 포스터'}
-                        width={800}
-                        height={1100}
+                        onError={() => setImageError(true)}
                         className="w-full h-auto object-contain max-h-[360px] group-hover:scale-[1.01] transition-transform duration-200"
-                        priority
                       />
                       <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-bold">
                         <span>🔍</span> 클릭하여 원본 크게 보기
@@ -169,11 +193,11 @@ export default function NoticeModal() {
                 )}
 
                 {/* 바로가기 링크 버튼 */}
-                {activePopup.linkUrl && (
+                {safeLinkUrl && (
                   <a
-                    href={activePopup.linkUrl}
+                    href={safeLinkUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="block w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-center rounded-xl shadow-xs text-sm transition-colors"
                   >
                     🔗 {activePopup.linkLabel || '자세히 보기'}
@@ -247,7 +271,7 @@ export default function NoticeModal() {
       </div>
 
       {/* 포스터 확대 보기 모달 */}
-      {isZoomed && activePopup?.imageUrl && (
+      {isZoomed && safeImageUrl && !imageError && (
         <div
           className="fixed inset-0 z-[120] flex items-center justify-center bg-black/90 p-2 sm:p-4 backdrop-blur-md"
           onClick={() => setIsZoomed(false)}
@@ -264,11 +288,10 @@ export default function NoticeModal() {
               &times;
             </button>
             <div className="overflow-auto max-h-[88vh] rounded-xl">
-              <Image
-                src={activePopup.imageUrl}
-                alt={activePopup.imageAlt || '공지사항 포스터 확대'}
-                width={1200}
-                height={1600}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={safeImageUrl}
+                alt={activePopup?.imageAlt || '공지사항 포스터 확대'}
                 className="w-auto h-auto max-w-full rounded-xl object-contain"
               />
             </div>

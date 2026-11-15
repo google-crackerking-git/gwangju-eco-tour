@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /my
+Disallow: /admin
 
 Sitemap: https://ecotour.gwangju.kr/sitemap.xml
 

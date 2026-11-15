@@ -45,7 +45,7 @@ export const CONTENT_TYPE_COLORS: Record<TourismContentType, string> = {
   14: '#7C3AED', // 보라 - 문화시설
   39: '#EA580C', // 주황 - 음식점
   32: '#2D7A3A', // 에코그린 - 숙박
-  38: '#EAB308', // 옐로우 - 쇼핑
+  38: '#BE185D', // 마젠타 - 쇼핑
 };
 
 export const CONTENT_TYPE_ICONS: Record<TourismContentType, string> = {

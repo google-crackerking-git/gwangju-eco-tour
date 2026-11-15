@@ -35,7 +35,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const newSpots: string[] = body.spots || [];
+    if (!Array.isArray(body?.spots)) {
+      return NextResponse.json({ success: false, error: 'Invalid spots' }, { status: 400 });
+    }
+    const rawSpots: string[] = (body.spots as unknown[])
+      .filter((s): s is string => typeof s === 'string' && s.trim().length > 0 && s.length <= 100)
+      .map((s) => s.trim());
+    const newSpots: string[] = Array.from(new Set<string>(rawSpots)).slice(0, 20);
     
     const { db } = getFirebaseAdmin();
     const userRef = db.collection('users').doc(session.user.id);
