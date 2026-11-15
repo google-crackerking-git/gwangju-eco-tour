@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import TransportPanel from '@/components/sidebar/TransportPanel';
 import TourismInfoCard from '@/components/sidebar/TourismInfoCard';
+import BusArrivalPanel from '@/components/sidebar/BusArrivalPanel';
 import LoginButton from '@/components/auth/LoginButton';
 import CharacterLoader from '@/components/character/CharacterLoader';
 import CharacterEmptyState from '@/components/character/CharacterEmptyState';
@@ -202,6 +203,11 @@ export default function HomePage() {
                     <p className="text-[11px] text-gray-500 font-medium">선택된 정류장/역</p>
                     <p className="font-bold text-sm" style={{ color: '#1E3A8A' }}>
                       🚏 {selectedStop.name}
+                      {selectedStop.arsId && (
+                        <span className="ml-1.5 text-[11px] font-medium text-gray-500">
+                          ({selectedStop.arsId})
+                        </span>
+                      )}
                     </p>
                   </div>
                   <button
@@ -213,6 +219,14 @@ export default function HomePage() {
                     ✕
                   </button>
                 </div>
+
+                {selectedStop.type === 'bus' && (
+                  <BusArrivalPanel
+                    stopId={selectedStop.id}
+                    arsId={selectedStop.arsId}
+                    selectedRouteId={selectedBusRoute?.routeId}
+                  />
+                )}
 
                 {isTourismLoading ? (
                   <div className="flex items-center justify-center py-8">
@@ -309,8 +323,19 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* 관광지 목록 */}
+            {/* 버스 도착 정보 + 관광지 목록 */}
             <div className="overflow-y-auto px-3 pb-10 bg-gray-50/40" style={{ maxHeight: 'calc(58dvh - 64px - env(safe-area-inset-bottom))' }}>
+              {selectedStop.type === 'bus' && (
+                <div className="pt-2">
+                  <BusArrivalPanel
+                    stopId={selectedStop.id}
+                    arsId={selectedStop.arsId}
+                    selectedRouteId={selectedBusRoute?.routeId}
+                    compact
+                  />
+                </div>
+              )}
+
               {isTourismLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <Image

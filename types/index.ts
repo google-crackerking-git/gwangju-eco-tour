@@ -19,6 +19,20 @@ export interface BusStop {
   dir?: 'up' | 'down';  // 상하행 구분
 }
 
+export interface BusArrivalInfo {
+  lineId: string;
+  lineName: string;
+  lineKind: string;
+  remainMin: number;
+  remainStop: number;
+  currStopName: string;
+  dirStart: string;
+  dirEnd: string;
+  lowBus: boolean;
+  arriveSoon: boolean;
+  metroFlag: string;
+}
+
 // ─── 지하철 관련 타입 ─────────────────────────────────────────
 export interface SubwayStation {
   stationId: number;
@@ -110,6 +124,7 @@ export interface SelectedStop {
   type: TransportMode;
   id: string;
   name: string;
+  arsId?: string;
   lat: number;
   lng: number;
 }

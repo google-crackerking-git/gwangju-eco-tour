@@ -3,22 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import CharacterEmptyState from '@/components/character/CharacterEmptyState';
+import { BUS_LINE_KIND_STYLE, DEFAULT_BUS_LINE_STYLE } from '@/lib/bus-styles';
 import type { BusRoute, BusStop, SelectedStop } from '@/types';
 
 interface RouteListProps {
   onStopSelect: (stop: SelectedStop) => void;
 }
 
-// 광주광역시 시내버스 BIS LINE_KIND 유형별 색상/라벨
-const BUS_LINE_KIND_STYLE: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  '1': { label: '급행', bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },
-  '2': { label: '간선', bg: '#DBEAFE', text: '#1D4ED8', border: '#93C5FD' },
-  '3': { label: '지선', bg: '#DCFCE7', text: '#15803D', border: '#86EFAC' },
-  '4': { label: '마을', bg: '#FEF3C7', text: '#B45309', border: '#FCD34D' },
-  '5': { label: '공항', bg: '#EDE9FE', text: '#6D28D9', border: '#C4B5FD' },
-};
-
-const DEFAULT_LINE_STYLE = { label: '버스', bg: '#E2E8F0', text: '#334155', border: '#CBD5E1' };
+const DEFAULT_LINE_STYLE = DEFAULT_BUS_LINE_STYLE;
 
 export default function RouteList({ onStopSelect }: RouteListProps) {
   const {

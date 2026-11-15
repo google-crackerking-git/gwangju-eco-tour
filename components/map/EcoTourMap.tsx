@@ -49,9 +49,16 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   } = useEcoTourStore();
 
   const [map, setMap] = useState<kakao.maps.Map | null>(null);
+  // 사용자 위치는 화면 표시용 일회성 메모리 상태만 사용하며 저장소/서버에 절대 저장하지 않습니다.
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      setUserLocation(null);
+    };
+  }, []);
 
   const handleLocateMe = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -87,7 +94,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           setLocationError('현재 위치를 가져오지 못했습니다.');
         }
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
   };
 
@@ -228,8 +235,8 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           type="button"
           onClick={handleLocateMe}
           disabled={isLocating}
-          title="내 위치로 이동"
-          aria-label="내 위치로 이동"
+          title="내 위치로 이동 (위치 정보는 저장되지 않습니다)"
+          aria-label="내 위치로 이동 (위치 정보는 저장되지 않습니다)"
           className="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-white/90 text-slate-700 shadow-md backdrop-blur-md transition hover:bg-white hover:text-[#1E3A8A] active:scale-95 disabled:opacity-70"
         >
           {isLocating ? (
@@ -267,7 +274,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
         // (지도 바깥쪽 클릭 시 닫히지 않음)
       }}
     >
-      {/* 현재 위치 GPS 오버레이 */}
+      {/* 현재 위치 GPS 오버레이 (저장 없이 메모리에서만 일시 표시) */}
       {userLocation && (
         <CustomOverlayMap position={userLocation} zIndex={15}>
           <div className="relative flex flex-col items-center">
@@ -275,9 +282,21 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
               <div className="absolute h-7 w-7 animate-ping rounded-full bg-emerald-400/60" />
               <div className="relative h-4 w-4 rounded-full border-2 border-white bg-emerald-500 shadow-md" />
             </div>
-            <span className="mt-1 rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-semibold text-white shadow">
-              내 위치
-            </span>
+            <div className="mt-1 flex items-center gap-1 rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-semibold text-white shadow">
+              <span>내 위치</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setUserLocation(null);
+                }}
+                title="내 위치 표시 지우기"
+                aria-label="내 위치 표시 지우기"
+                className="text-slate-300 hover:text-white leading-none"
+              >
+                ✕
+              </button>
+            </div>
           </div>
         </CustomOverlayMap>
       )}
@@ -292,6 +311,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
             type: 'bus',
             id: stop.nodeId,
             name: stop.nodeName,
+            arsId: stop.arsId,
             lat: stop.lat,
             lng: stop.lng,
           })}
