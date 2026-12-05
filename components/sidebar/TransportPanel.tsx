@@ -110,7 +110,7 @@ export default function TransportPanel({ onStopSelect, mobileCompact = false }: 
       {/* ── Tab content ── */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {activeTab === 'bus'
-          ? <RouteList onStopSelect={onStopSelect} />
+          ? <RouteList onStopSelect={onStopSelect} mobileCompact={mobileCompact} />
           : <SubwayStationList onStopSelect={onStopSelect} />}
       </div>
 

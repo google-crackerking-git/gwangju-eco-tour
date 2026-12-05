@@ -8,11 +8,12 @@ import type { BusRoute, BusStop, SelectedStop } from '@/types';
 
 interface RouteListProps {
   onStopSelect: (stop: SelectedStop) => void;
+  mobileCompact?: boolean;
 }
 
 const DEFAULT_LINE_STYLE = DEFAULT_BUS_LINE_STYLE;
 
-export default function RouteList({ onStopSelect }: RouteListProps) {
+export default function RouteList({ onStopSelect, mobileCompact = false }: RouteListProps) {
   const {
     busRoutes,
     setBusRoutes,
@@ -103,7 +104,7 @@ export default function RouteList({ onStopSelect }: RouteListProps) {
   return (
     <div className="flex h-full flex-col">
       {/* Search */}
-      <div className="sticky top-0 bg-white/95 backdrop-blur-xs z-10 px-3 pt-2.5 pb-2 border-b border-slate-100 space-y-2">
+      <div className={`sticky top-0 bg-white/95 backdrop-blur-xs z-10 border-b border-slate-100 ${mobileCompact ? 'px-2.5 pt-1.5 pb-1.5 space-y-1.5' : 'px-3 pt-2.5 pb-2 space-y-2'}`}>
         <div className="relative flex items-center">
           <span className="absolute left-3 text-slate-400 text-xs pointer-events-none">🔍</span>
           <input
@@ -111,7 +112,7 @@ export default function RouteList({ onStopSelect }: RouteListProps) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="노선 번호 또는 정류장명 검색..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-8 py-2 text-xs sm:text-sm outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100"
+            className={`w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-8 text-xs sm:text-sm outline-none transition-all focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 ${mobileCompact ? 'py-1.5' : 'py-2'}`}
             aria-label="버스 노선 검색"
           />
           {searchQuery && (

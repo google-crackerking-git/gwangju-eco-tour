@@ -30,7 +30,7 @@ export default function BusArrivalPanel({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatedTimeLabel, setUpdatedTimeLabel] = useState<string>('');
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(!compact);
   const [showAll, setShowAll] = useState(false);
 
   const fetchArrivals = useCallback(async (signal?: AbortSignal, forceRefresh = false) => {
@@ -63,35 +63,53 @@ export default function BusArrivalPanel({
 
   useEffect(() => {
     setShowAll(false);
-    setIsOpen(true);
+    setIsOpen(!compact);
     const controller = new AbortController();
     fetchArrivals(controller.signal, false);
 
     return () => {
       controller.abort();
     };
-  }, [fetchArrivals]);
+  }, [fetchArrivals, compact]);
 
   const visibleArrivals = showAll ? arrivals : arrivals.slice(0, MAX_COLLAPSED_ITEMS);
   const hiddenCount = Math.max(0, arrivals.length - MAX_COLLAPSED_ITEMS);
+  const compactSummary = isLoading
+    ? '조회 중...'
+    : error
+      ? '한도 초과/조회 실패'
+      : arrivals.length === 0
+        ? '도착 예정 없음'
+        : arrivals
+            .slice(0, 2)
+            .map((a) => `${a.lineName}번 ${a.arriveSoon ? '곧도착' : `${a.remainMin}분`}`)
+            .join(' · ');
 
   return (
-    <div className="mb-3 rounded-2xl border border-blue-100 bg-white shadow-xs overflow-hidden">
+    <div className={`${compact ? 'mb-2' : 'mb-3'} rounded-2xl border border-blue-100 bg-white shadow-xs overflow-hidden`}>
       {/* 헤더 */}
-      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-blue-50/90 to-emerald-50/60 px-3 py-2 border-b border-blue-100/80">
+      <div className={`flex items-center justify-between gap-2 bg-gradient-to-r from-blue-50/90 to-emerald-50/60 px-3 ${compact && !isOpen ? 'py-1.5' : 'py-2 border-b border-blue-100/80'}`}>
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex items-center gap-1.5 min-w-0 text-left"
+          className="flex items-center gap-1.5 min-w-0 text-left flex-1"
         >
-          <span className="text-sm">🚌</span>
-          <span className="text-xs font-extrabold text-slate-800 truncate">
-            실시간 도착 정보
-          </span>
-          {arsId && (
-            <span className="shrink-0 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 border border-slate-200/80">
-              {arsId}
+          <span className="text-sm shrink-0">🚌</span>
+          {compact && !isOpen ? (
+            <span className="text-[11px] font-bold text-slate-800 truncate">
+              {compactSummary}
             </span>
+          ) : (
+            <>
+              <span className="text-xs font-extrabold text-slate-800 truncate">
+                실시간 도착 정보
+              </span>
+              {arsId && (
+                <span className="shrink-0 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 border border-slate-200/80">
+                  {arsId}
+                </span>
+              )}
+            </>
           )}
           {!isLoading && !error && (
             <span className="shrink-0 rounded-full bg-blue-600/10 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
