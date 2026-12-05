@@ -430,7 +430,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
         />
       ))}
 
-      {/* 정류장/역 → 선택된 관광지 도보 이동 폴리라인 */}
+      {/* 정류장/역 → 선택된 관광지 도보 이동 폴리라인 (도보 거리/시간은 상단 HUD와 카드에 표시) */}
       {selectedStop && selectedTourism && walkRoute && walkRoute.path.length >= 2 && (
         <>
           <Polyline
@@ -450,19 +450,6 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
             endArrow={true}
             zIndex={12}
           />
-          {walkRoute.distance >= 30 && (
-            <CustomOverlayMap
-              position={walkRoute.path[Math.floor(walkRoute.path.length / 2)]}
-              zIndex={14}
-              yAnchor={0.5}
-            >
-              <div className="pointer-events-none flex items-center gap-1 rounded-full border border-emerald-200 bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800 shadow-md whitespace-nowrap">
-                <span>🚶</span>
-                <span>약 {Math.max(1, Math.round(walkRoute.duration / 60))}분</span>
-                <span className="text-emerald-600/80 font-semibold">· {walkRoute.distance}m</span>
-              </div>
-            </CustomOverlayMap>
-          )}
         </>
       )}
 

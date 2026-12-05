@@ -12,7 +12,7 @@ interface BusStopMarkerProps {
 }
 
 export default function BusStopMarker({ stop, isSelected, hasTourism, onSelect }: BusStopMarkerProps) {
-  const { setSelectedStop, setNearbyTourism } = useEcoTourStore();
+  const { setSelectedStop, setNearbyTourism, selectedTourism } = useEcoTourStore();
   const busSvg = encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
       <circle cx="14" cy="14" r="14" fill="#1E3A8A" stroke="white" stroke-width="2"/>
@@ -48,7 +48,7 @@ export default function BusStopMarker({ stop, isSelected, hasTourism, onSelect }
           size: currentSize,
         }}
       />
-      {isSelected && (
+      {isSelected && !selectedTourism && (
         <CustomOverlayMap
           position={{ lat: stop.lat, lng: stop.lng }}
           yAnchor={1.8}

@@ -13,7 +13,7 @@ interface SubwayStationMarkerProps {
 }
 
 export default function SubwayStationMarker({ station, isSelected, hasTourism, onSelect }: SubwayStationMarkerProps) {
-  const { setSelectedStop, setNearbyTourism } = useEcoTourStore();
+  const { setSelectedStop, setNearbyTourism, selectedTourism } = useEcoTourStore();
 
   const subwaySvg = encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
@@ -40,7 +40,7 @@ export default function SubwayStationMarker({ station, isSelected, hasTourism, o
           size: isSelected ? { width: 36, height: 36 } : { width: 28, height: 28 },
         }}
       />
-      {isSelected && (
+      {isSelected && !selectedTourism && (
         <CustomOverlayMap position={{ lat: station.lat, lng: station.lng }} yAnchor={1.2} zIndex={30} clickable={true}>
           <div 
             className="bg-white rounded-xl shadow-xl overflow-hidden flex flex-col border border-purple-200" 
