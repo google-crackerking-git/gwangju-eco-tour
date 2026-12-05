@@ -163,17 +163,27 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     map.setLevel(4);
     map.setCenter(targetPos);
 
-    // 약간 지연 후 뷰포트 높이에 맞춰 부드럽게 오프셋 이동
-    setTimeout(() => {
+    // 상단 HUD와 모바일 하단 시트에 가려지지 않는 열린 영역의 정중앙에 마커가 오도록 보정
+    const timer = setTimeout(() => {
+      const container = document.getElementById('map-wrapper');
+      const containerHeight = container?.clientHeight || window.innerHeight;
+      const openTop = 68; // 상단 HUD 아래 여백
+
       if (window.innerWidth < 768) {
-        // 모바일: 하단 시트와 상단 헤더를 피하도록 화면 높이에 비례해 오프셋 적용
-        const offsetY = Math.min(200, Math.round(window.innerHeight * 0.24));
-        map.panBy(0, -offsetY);
+        const bottomSheetReserve = Math.round(window.innerHeight * 0.56);
+        const openBottom = Math.max(openTop + 100, containerHeight - bottomSheetReserve);
+        const targetY = (openTop + openBottom) / 2;
+        // panBy(+dy)는 지도 중심을 아래로 내려 마커를 화면 위쪽(열린 영역 중앙)으로 올립니다.
+        const dy = Math.round(containerHeight / 2 - targetY);
+        map.panBy(0, dy);
       } else {
-        const offsetY = Math.min(160, Math.round(window.innerHeight * 0.18));
-        map.panBy(0, -offsetY);
+        const targetY = (openTop + containerHeight) / 2;
+        const dy = Math.round(containerHeight / 2 - targetY);
+        map.panBy(0, dy);
       }
-    }, 50);
+    }, 60);
+
+    return () => clearTimeout(timer);
 
   }, [map, selectedStop, selectedTourism, walkRoute]);
 
