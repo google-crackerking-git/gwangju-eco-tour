@@ -33,20 +33,18 @@ export default function BusArrivalPanel({
   const [isOpen, setIsOpen] = useState(true);
   const [showAll, setShowAll] = useState(false);
 
-  const fetchArrivals = useCallback(async (signal?: AbortSignal) => {
+  const fetchArrivals = useCallback(async (signal?: AbortSignal, forceRefresh = false) => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/bus/arrivals?stopId=${encodeURIComponent(stopId)}`, {
+      const qs = forceRefresh ? '&refresh=1' : '';
+      const res = await fetch(`/api/bus/arrivals?stopId=${encodeURIComponent(stopId)}${qs}`, {
         cache: 'no-store',
         signal,
       });
-      if (!res.ok) {
-        throw new Error('도착 정보를 불러오지 못했습니다.');
-      }
-      const json = await res.json();
-      if (!json.success) {
-        throw new Error(json.error || '도착 정보를 불러오지 못했습니다.');
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error || '도착 정보를 불러오지 못했습니다.');
       }
       setArrivals(json.data ?? []);
       const now = json.updatedAt ? new Date(json.updatedAt) : new Date();
@@ -67,15 +65,10 @@ export default function BusArrivalPanel({
     setShowAll(false);
     setIsOpen(true);
     const controller = new AbortController();
-    fetchArrivals(controller.signal);
-
-    const timer = setInterval(() => {
-      fetchArrivals();
-    }, 30000);
+    fetchArrivals(controller.signal, false);
 
     return () => {
       controller.abort();
-      clearInterval(timer);
     };
   }, [fetchArrivals]);
 
@@ -115,7 +108,7 @@ export default function BusArrivalPanel({
           )}
           <button
             type="button"
-            onClick={() => fetchArrivals()}
+            onClick={() => fetchArrivals(undefined, true)}
             disabled={isLoading}
             aria-label="버스 도착 정보 새로고침"
             title="도착 정보 새로고침"

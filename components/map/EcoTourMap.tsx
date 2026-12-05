@@ -41,11 +41,11 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     nearbyTourism,
     selectedStop,
     selectedTourism,
-    isMapDetailOpen,
-    setMapDetailOpen,
     walkRoute,
     setWalkRoute,
     setSelectedTourism,
+    setSidebarOpen,
+    setMobileSheetOpen,
     setSelectedStop,
     setNearbyTourism,
     activeCategories,
@@ -134,16 +134,47 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       }
 
       const isMobile = window.innerWidth < 768;
-      if (isMobile) {
-        const bottomSheetReserve = Math.min(440, Math.round(window.innerHeight * 0.56));
-        map.setBounds(bounds, 96, 48, bottomSheetReserve, 48);
-      } else {
-        map.setBounds(bounds, 112, 84, 72, 84);
-      }
+      const topSafe = isMobile ? 96 : 112;
+      const bottomSheetReserve = isMobile ? Math.min(440, Math.round(window.innerHeight * 0.56)) : 56;
+      const sidePad = isMobile ? 48 : 84;
 
-      if (map.getLevel() < 2) {
-        map.setLevel(2);
-      }
+      map.setBounds(bounds, topSafe, sidePad, bottomSheetReserve, sidePad);
+
+      // setBounds는 bounds 중심을 지도의 정중앙에 두므로, 상단 HUD/하단 시트 여백 차이를 보정해 마커 잘림을 방지합니다.
+      requestAnimationFrame(() => {
+        const container = document.getElementById('map-wrapper');
+        if (!container) return;
+        const proj = map.getProjection();
+        const allPts = [
+          { lat: selectedStop.lat, lng: selectedStop.lng },
+          { lat: selectedTourism.mapy, lng: selectedTourism.mapx },
+          ...(walkRoute?.path ?? []),
+        ];
+        let minY = Infinity;
+        let maxY = -Infinity;
+        allPts.forEach((p) => {
+          const cp = proj.containerPointFromCoords(new kakao.maps.LatLng(p.lat, p.lng));
+          if (cp.y < minY) minY = cp.y;
+          if (cp.y > maxY) maxY = cp.y;
+        });
+
+        const safeBottom = container.clientHeight - bottomSheetReserve;
+        const routeSpan = maxY - minY;
+        const availableSpan = Math.max(120, safeBottom - topSafe);
+
+        if (routeSpan > availableSpan && map.getLevel() < 12) {
+          map.setLevel(map.getLevel() + 1);
+          return;
+        }
+
+        // 아이콘 높이(~36px)를 감안해 최상단 점이 topSafe 아래에 오도록 중앙 보정
+        const targetMidY = (topSafe + safeBottom) / 2;
+        const currentMidY = (minY + maxY) / 2;
+        const dy = Math.round(currentMidY - targetMidY);
+        if (Math.abs(dy) > 8) {
+          map.panBy(0, dy);
+        }
+      });
       return;
     }
 
@@ -314,10 +345,16 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
             <div className="flex items-center gap-1 shrink-0 ml-1">
               <button
                 type="button"
-                onClick={() => setMapDetailOpen(!isMapDetailOpen)}
+                onClick={() => {
+                  if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+                    setSidebarOpen(true);
+                  } else {
+                    setMobileSheetOpen(true);
+                  }
+                }}
                 className="rounded-full bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-800 px-2 py-0.5 text-[10px] font-bold transition-colors"
               >
-                {isMapDetailOpen ? '경로 보기' : '상세 ▾'}
+                상세정보
               </button>
               <button
                 type="button"
