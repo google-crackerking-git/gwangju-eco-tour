@@ -198,15 +198,6 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     return set;
   }, [busStops, subwayStations, allTourism, activeCategories]);
 
-  if (loading) return <CharacterLoader />;
-  if (error) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <p className="text-red-500">지도를 불러오는데 실패했습니다. 카카오 지도 API 키를 확인해주세요.</p>
-      </div>
-    );
-  }
-
   // 정류장/역과 관광지가 모두 선택되면 OpenRouteService 도보 경로 조회 (클라이언트 캐시)
   useEffect(() => {
     if (!selectedStop || !selectedTourism) {
@@ -254,6 +245,15 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
 
     return () => controller.abort();
   }, [selectedStop, selectedTourism, setWalkRoute]);
+
+  if (loading) return <CharacterLoader />;
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p className="text-red-500">지도를 불러오는데 실패했습니다. 카카오 지도 API 키를 확인해주세요.</p>
+      </div>
+    );
+  }
 
   const statusLabel = selectedStop && selectedTourism
     ? isWalkLoading
