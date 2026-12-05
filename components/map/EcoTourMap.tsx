@@ -134,47 +134,13 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       }
 
       const isMobile = window.innerWidth < 768;
-      const topSafe = isMobile ? 96 : 112;
-      const bottomSheetReserve = isMobile ? Math.min(440, Math.round(window.innerHeight * 0.56)) : 56;
+      const topSafe = isMobile ? 112 : 116;
+      const bottomSheetReserve = isMobile
+        ? Math.min(500, Math.round(window.innerHeight * 0.58))
+        : 64;
       const sidePad = isMobile ? 48 : 84;
 
       map.setBounds(bounds, topSafe, sidePad, bottomSheetReserve, sidePad);
-
-      // setBounds는 bounds 중심을 지도의 정중앙에 두므로, 상단 HUD/하단 시트 여백 차이를 보정해 마커 잘림을 방지합니다.
-      requestAnimationFrame(() => {
-        const container = document.getElementById('map-wrapper');
-        if (!container) return;
-        const proj = map.getProjection();
-        const allPts = [
-          { lat: selectedStop.lat, lng: selectedStop.lng },
-          { lat: selectedTourism.mapy, lng: selectedTourism.mapx },
-          ...(walkRoute?.path ?? []),
-        ];
-        let minY = Infinity;
-        let maxY = -Infinity;
-        allPts.forEach((p) => {
-          const cp = proj.containerPointFromCoords(new kakao.maps.LatLng(p.lat, p.lng));
-          if (cp.y < minY) minY = cp.y;
-          if (cp.y > maxY) maxY = cp.y;
-        });
-
-        const safeBottom = container.clientHeight - bottomSheetReserve;
-        const routeSpan = maxY - minY;
-        const availableSpan = Math.max(120, safeBottom - topSafe);
-
-        if (routeSpan > availableSpan && map.getLevel() < 12) {
-          map.setLevel(map.getLevel() + 1);
-          return;
-        }
-
-        // 아이콘 높이(~36px)를 감안해 최상단 점이 topSafe 아래에 오도록 중앙 보정
-        const targetMidY = (topSafe + safeBottom) / 2;
-        const currentMidY = (minY + maxY) / 2;
-        const dy = Math.round(currentMidY - targetMidY);
-        if (Math.abs(dy) > 8) {
-          map.panBy(0, dy);
-        }
-      });
       return;
     }
 
@@ -328,7 +294,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     <div id="map-wrapper" className="relative w-full h-full">
       {/* 상단 글래스모픽 상태 안내 HUD (폴리라인/마커와 겹치지 않는 상단 여백 영역에 고정) */}
       <div className="pointer-events-none absolute top-3 left-3 right-14 sm:right-auto sm:max-w-xl z-20">
-        <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full border border-white/60 bg-white/90 px-3.5 py-2 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md">
+        <div className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 sm:gap-2 rounded-full border border-white/60 bg-white/90 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md">
           <span
             className={`inline-block h-2 w-2 shrink-0 rounded-full ${
               selectedStop
@@ -340,9 +306,20 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
                   : 'bg-sky-500'
             }`}
           />
-          <span className="truncate">{statusLabel}</span>
+          {selectedStop && selectedTourism && walkRoute && !isWalkLoading ? (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="shrink-0 font-extrabold text-emerald-700 whitespace-nowrap">
+                🚶 {Math.max(1, Math.round(walkRoute.duration / 60))}분 ({walkRoute.distance}m{walkRoute.isFallback ? '·직선' : ''})
+              </span>
+              <span className="truncate text-slate-600 text-[11px] sm:text-xs">
+                {selectedStop.name} → {selectedTourism.title}
+              </span>
+            </div>
+          ) : (
+            <span className="truncate">{statusLabel}</span>
+          )}
           {selectedStop && selectedTourism && (
-            <div className="flex items-center gap-1 shrink-0 ml-1">
+            <div className="flex items-center gap-1 shrink-0 ml-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -352,9 +329,9 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
                     setMobileSheetOpen(true);
                   }
                 }}
-                className="rounded-full bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-800 px-2 py-0.5 text-[10px] font-bold transition-colors"
+                className="rounded-full bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-800 px-2 py-0.5 text-[10px] font-bold transition-colors whitespace-nowrap"
               >
-                상세정보
+                상세
               </button>
               <button
                 type="button"

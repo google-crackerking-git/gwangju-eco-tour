@@ -211,7 +211,7 @@ export default function TourismInfoCard({
   return (
     <div
       ref={cardRef}
-      className={`bg-white rounded-2xl shadow-lg overflow-hidden animate-fade-in-up border flex flex-col ${
+      className={`scroll-mt-3 bg-white rounded-2xl shadow-lg overflow-hidden animate-fade-in-up border flex flex-col ${
         isSelectedOnMap ? 'border-blue-400 ring-2 ring-blue-100' : 'border-gray-100'
       }`}
     >
@@ -240,7 +240,11 @@ export default function TourismInfoCard({
           </button>
         </div>
       ) : (
-        <div className="relative w-full h-36 sm:h-44 bg-gray-100 shrink-0">
+        <div
+          className={`relative w-full bg-gray-100 shrink-0 ${
+            place.firstimage && !imageError ? 'h-36 sm:h-44' : 'h-20 sm:h-28'
+          }`}
+        >
           {place.firstimage && !imageError ? (
             <Image
               src={place.firstimage}
@@ -251,9 +255,9 @@ export default function TourismInfoCard({
               onError={() => setImageError(true)}
             />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 gap-2">
-              <span className="text-4xl">📸</span>
-              <span className="text-sm">이미지 없음</span>
+            <div className="w-full h-full flex items-center justify-center text-gray-400 gap-2">
+              <span className="text-2xl">📸</span>
+              <span className="text-xs font-medium">이미지 없음</span>
             </div>
           )}
 
