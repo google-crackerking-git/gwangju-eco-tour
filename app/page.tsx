@@ -396,6 +396,7 @@ export default function HomePage() {
         {/* 모바일 하단 교통 패널 (접기/펼치기 가능 — 40dvh로 지도 영역 약 60% 확보) */}
         {!selectedStop && (
           <div
+            id="mobile-transport-sheet"
             className="fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_35px_rgba(15,23,42,0.16)] border-t border-slate-200/80 z-40 flex flex-col transition-all duration-300"
             style={{
               height: isMobileTransportCollapsed ? 'calc(48px + env(safe-area-inset-bottom))' : '40dvh',

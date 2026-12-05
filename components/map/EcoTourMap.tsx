@@ -195,12 +195,22 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     return busStops.filter(stop => stop.dir === selectedRouteDir);
   }, [busStops, selectedRouteDir]);
 
-  // 버스 노선 선택 시 전체 정류장이 보이도록 bounds 설정
+  // 버스 노선 선택 시 전체 정류장이 상단 HUD/모바일 하단 시트에 가려지지 않도록 여백을 두고 bounds 설정
   useEffect(() => {
     if (!map || transportMode !== 'bus' || visibleStops.length === 0) return;
     const bounds = new kakao.maps.LatLngBounds();
     visibleStops.forEach(stop => bounds.extend(new kakao.maps.LatLng(stop.lat, stop.lng)));
-    map.setBounds(bounds);
+
+    if (window.innerWidth < 768) {
+      const sheetEl = document.getElementById('mobile-transport-sheet');
+      const sheetHeight = sheetEl && sheetEl.offsetHeight > 0
+        ? sheetEl.offsetHeight
+        : Math.round(window.innerHeight * 0.40);
+      const bottomPad = sheetHeight + 16;
+      map.setBounds(bounds, 72, 24, bottomPad, 24);
+    } else {
+      map.setBounds(bounds, 80, 48, 40, 48);
+    }
   }, [map, transportMode, visibleStops]);
 
   const filteredTourism = nearbyTourism.filter((p) =>
