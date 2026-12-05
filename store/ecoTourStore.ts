@@ -2,7 +2,7 @@
 // 지도 상태, 선택된 노선/정류장, 관광지 정보, 사이드바 상태 등 관리
 
 import { create } from 'zustand';
-import type { BusRoute, BusStop, SubwayStation, TourismPlace, SelectedStop, TransportMode } from '@/types';
+import type { BusRoute, BusStop, SubwayStation, TourismPlace, SelectedStop, TransportMode, WalkRouteData } from '@/types';
 
 interface EcoTourState {
   // ─── 교통 모드 ─────────────────────────────────
@@ -34,6 +34,8 @@ interface EcoTourState {
   setNearbyTourism: (places: TourismPlace[]) => void;
   selectedTourism: TourismPlace | null;
   setSelectedTourism: (place: TourismPlace | null) => void;
+  walkRoute: WalkRouteData | null;
+  setWalkRoute: (route: WalkRouteData | null) => void;
   isTourismLoading: boolean;
   setIsTourismLoading: (loading: boolean) => void;
 
@@ -63,6 +65,7 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
     selectedStop: null,
     nearbyTourism: [],
     selectedTourism: null,
+    walkRoute: null,
     busStops: [],
     selectedBusRoute: null,
     selectedRouteDir: null,
@@ -78,6 +81,7 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
     selectedStop: null,
     nearbyTourism: [],
     selectedTourism: null,
+    walkRoute: null,
     selectedRouteDir: 'up', // 기본값으로 정방향(상행) 선택
   }),
   busStops: [],
@@ -95,6 +99,7 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
     selectedStop: stop,
     selectedTourism: null,
     nearbyTourism: [],
+    walkRoute: null,
   }),
 
   // 관광지
@@ -103,7 +108,12 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
   nearbyTourism: [],
   setNearbyTourism: (places) => set({ nearbyTourism: places }),
   selectedTourism: null,
-  setSelectedTourism: (place) => set({ selectedTourism: place }),
+  setSelectedTourism: (place) => set((state) => ({
+    selectedTourism: place,
+    walkRoute: place ? state.walkRoute : null,
+  })),
+  walkRoute: null,
+  setWalkRoute: (route) => set({ walkRoute: route }),
   isTourismLoading: false,
   setIsTourismLoading: (loading) => set({ isTourismLoading: loading }),
 
@@ -131,6 +141,7 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
     selectedStop: null,
     nearbyTourism: [],
     selectedTourism: null,
+    walkRoute: null,
     isTourismLoading: false,
     isMobileSheetOpen: false,
   }),

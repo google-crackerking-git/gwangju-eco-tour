@@ -129,6 +129,19 @@ export interface SelectedStop {
   lng: number;
 }
 
+export interface WalkCoord {
+  lat: number;
+  lng: number;
+}
+
+export interface WalkRouteData {
+  path: WalkCoord[];
+  distance: number; // 미터
+  duration: number; // 초
+  isFallback?: boolean;
+  fallbackReason?: 'missing_key' | 'ors_error';
+}
+
 // ─── API 응답 공통 타입 ───────────────────────────────────────
 export interface ApiResponse<T> {
   success: boolean;

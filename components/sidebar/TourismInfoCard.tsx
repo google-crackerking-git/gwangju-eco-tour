@@ -35,7 +35,7 @@ export default function TourismInfoCard({
   const [imageError, setImageError] = useState(false);
   const [detailInfo, setDetailInfo] = useState<any>(null);
   const [isManuallyExpanded, setIsManuallyExpanded] = useState(!compact);
-  const { allTourism, selectedTourism, setSelectedTourism, selectedStop } = useEcoTourStore();
+  const { allTourism, selectedTourism, setSelectedTourism, selectedStop, walkRoute } = useEcoTourStore();
 
   const isSelectedOnMap = selectedTourism?.contentId === place.contentId;
   const isExpanded = !compact || isManuallyExpanded || isSelectedOnMap;
@@ -295,9 +295,17 @@ export default function TourismInfoCard({
           {place.addr1 && <p className="text-xs sm:text-sm text-gray-500 mt-1">📍 {place.addr1}</p>}
         </div>
 
-        {/* 정류장 정보 */}
-        <div className="flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-full w-fit bg-blue-50 text-blue-900 border border-blue-100">
-          🚏 {nearestStopName}에서 {Math.round(place.dist)}m
+        {/* 정류장 및 도보 이동 정보 */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-full bg-blue-50 text-blue-900 border border-blue-100">
+            🚏 {nearestStopName}에서 {Math.round(place.dist)}m
+          </div>
+          {isSelectedOnMap && walkRoute && (
+            <div className="flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+              🚶 도보 약 {Math.max(1, Math.round(walkRoute.duration / 60))}분 · {walkRoute.distance}m
+              {walkRoute.isFallback && <span className="text-[10px] font-normal text-emerald-600">(직선)</span>}
+            </div>
+          )}
         </div>
 
         {/* 연락처/홈페이지 */}

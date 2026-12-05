@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useEffect, useState } from 'react';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { useKakaoLoader, Map, CustomOverlayMap, Polyline } from 'react-kakao-maps-sdk';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import { GWANGJU_CENTER } from '@/data/subway-stations';
@@ -8,7 +8,7 @@ import BusStopMarker from './BusStopMarker';
 import SubwayStationMarker from './SubwayStationMarker';
 import TourismMarker from './TourismMarker';
 import CharacterLoader from '@/components/character/CharacterLoader';
-import type { SelectedStop } from '@/types';
+import type { SelectedStop, WalkRouteData } from '@/types';
 
 // 거리 계산 함수 (Haversine)
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
@@ -41,6 +41,8 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     nearbyTourism,
     selectedStop,
     selectedTourism,
+    walkRoute,
+    setWalkRoute,
     setSelectedTourism,
     setSelectedStop,
     setNearbyTourism,
@@ -53,6 +55,8 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [isWalkLoading, setIsWalkLoading] = useState(false);
+  const walkCacheRef = useRef<Record<string, WalkRouteData>>({});
 
   useEffect(() => {
     return () => {
@@ -203,11 +207,65 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     );
   }
 
-  const statusLabel = selectedStop
-    ? `${selectedStop.name} · 주변 ${filteredTourism.length}곳`
-    : selectedBusRoute
-      ? `${selectedBusRoute.routeNo}번 노선 · 정류장을 선택하세요`
-      : `${transportMode === 'bus' ? '버스 노선' : '지하철역'}을 선택해 주변 관광지를 찾아보세요`;
+  // 정류장/역과 관광지가 모두 선택되면 OpenRouteService 도보 경로 조회 (클라이언트 캐시)
+  useEffect(() => {
+    if (!selectedStop || !selectedTourism) {
+      setWalkRoute(null);
+      setIsWalkLoading(false);
+      return;
+    }
+
+    const cacheKey = `${selectedStop.lat.toFixed(5)},${selectedStop.lng.toFixed(5)}->${selectedTourism.mapy.toFixed(5)},${selectedTourism.mapx.toFixed(5)}`;
+    const cached = walkCacheRef.current[cacheKey];
+    if (cached) {
+      setWalkRoute(cached);
+      setIsWalkLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsWalkLoading(true);
+    setWalkRoute(null);
+
+    const params = new URLSearchParams({
+      sLat: String(selectedStop.lat),
+      sLng: String(selectedStop.lng),
+      eLat: String(selectedTourism.mapy),
+      eLng: String(selectedTourism.mapx),
+    });
+
+    fetch(`/api/walk/route?${params.toString()}`, { signal: controller.signal })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && json.data) {
+          walkCacheRef.current[cacheKey] = json.data;
+          setWalkRoute(json.data);
+        }
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        console.error('[Walk Route Fetch Error]', err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsWalkLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [selectedStop, selectedTourism, setWalkRoute]);
+
+  const statusLabel = selectedStop && selectedTourism
+    ? isWalkLoading
+      ? `🚶 ${selectedStop.name} → ${selectedTourism.title} 도보 경로 탐색 중...`
+      : walkRoute
+        ? `🚶 ${selectedStop.name} → ${selectedTourism.title} · 약 ${Math.max(1, Math.round(walkRoute.duration / 60))}분 (${walkRoute.distance}m${walkRoute.isFallback ? ' · 직선' : ''})`
+        : `${selectedStop.name} → ${selectedTourism.title}`
+    : selectedStop
+      ? `${selectedStop.name} · 주변 ${filteredTourism.length}곳`
+      : selectedBusRoute
+        ? `${selectedBusRoute.routeNo}번 노선 · 정류장을 선택하세요`
+        : `${transportMode === 'bus' ? '버스 노선' : '지하철역'}을 선택해 주변 관광지를 찾아보세요`;
 
   return (
     <div id="map-wrapper" className="relative w-full h-full">
@@ -347,6 +405,42 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           onSelect={() => setSelectedTourism(place)}
         />
       ))}
+
+      {/* 정류장/역 → 선택된 관광지 도보 이동 폴리라인 */}
+      {selectedStop && selectedTourism && walkRoute && walkRoute.path.length >= 2 && (
+        <>
+          <Polyline
+            path={walkRoute.path}
+            strokeWeight={9}
+            strokeColor="#FFFFFF"
+            strokeOpacity={0.95}
+            strokeStyle="solid"
+            zIndex={11}
+          />
+          <Polyline
+            path={walkRoute.path}
+            strokeWeight={5}
+            strokeColor={walkRoute.isFallback ? '#10B981' : '#059669'}
+            strokeOpacity={0.95}
+            strokeStyle={walkRoute.isFallback ? 'shortdash' : 'solid'}
+            endArrow={true}
+            zIndex={12}
+          />
+          {walkRoute.distance >= 30 && (
+            <CustomOverlayMap
+              position={walkRoute.path[Math.floor(walkRoute.path.length / 2)]}
+              zIndex={14}
+              yAnchor={0.5}
+            >
+              <div className="pointer-events-none flex items-center gap-1 rounded-full border border-emerald-200 bg-white/95 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800 shadow-md whitespace-nowrap">
+                <span>🚶</span>
+                <span>약 {Math.max(1, Math.round(walkRoute.duration / 60))}분</span>
+                <span className="text-emerald-600/80 font-semibold">· {walkRoute.distance}m</span>
+              </div>
+            </CustomOverlayMap>
+          )}
+        </>
+      )}
 
       {/* 선택된 정류장 강조 오버레이 */}
       {selectedStop && (
