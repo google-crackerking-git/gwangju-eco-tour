@@ -86,7 +86,8 @@ export default function TourismMarker({ place, isSelected, onSelect }: TourismMa
           </div>
         </CustomOverlayMap>
       )}
-      {isSelected && !isMapDetailOpen && (
+      {/* 도보 폴리라인이 표시 중(selectedStop 존재)일 때는 선을 가리지 않도록 마커 위 라벨 팝업을 숨깁니다. */}
+      {isSelected && !isMapDetailOpen && !selectedStop && (
         <CustomOverlayMap position={{ lat: place.mapy, lng: place.mapx }} yAnchor={1.85} zIndex={25} clickable={true}>
           <div
             className="flex items-center gap-1.5 rounded-full border-2 bg-white pl-2.5 pr-1.5 py-1 shadow-lg whitespace-nowrap"

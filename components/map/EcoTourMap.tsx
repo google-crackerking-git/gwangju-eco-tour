@@ -41,6 +41,8 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     nearbyTourism,
     selectedStop,
     selectedTourism,
+    isMapDetailOpen,
+    setMapDetailOpen,
     walkRoute,
     setWalkRoute,
     setSelectedTourism,
@@ -133,10 +135,10 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
 
       const isMobile = window.innerWidth < 768;
       if (isMobile) {
-        const bottomSheetReserve = Math.min(420, Math.round(window.innerHeight * 0.54));
-        map.setBounds(bounds, 72, 44, bottomSheetReserve, 44);
+        const bottomSheetReserve = Math.min(440, Math.round(window.innerHeight * 0.56));
+        map.setBounds(bounds, 96, 48, bottomSheetReserve, 48);
       } else {
-        map.setBounds(bounds, 84, 60, 60, 60);
+        map.setBounds(bounds, 112, 84, 72, 84);
       }
 
       if (map.getLevel() < 2) {
@@ -293,9 +295,9 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
 
   return (
     <div id="map-wrapper" className="relative w-full h-full">
-      {/* 상단 글래스모픽 상태 안내 HUD (모바일 하단 시트와 겹치지 않도록 상단 배치) */}
-      <div className="pointer-events-none absolute top-3 left-3 right-14 sm:right-auto sm:max-w-md z-20">
-        <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/60 bg-white/85 px-3.5 py-2 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md">
+      {/* 상단 글래스모픽 상태 안내 HUD (폴리라인/마커와 겹치지 않는 상단 여백 영역에 고정) */}
+      <div className="pointer-events-none absolute top-3 left-3 right-14 sm:right-auto sm:max-w-xl z-20">
+        <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-full border border-white/60 bg-white/90 px-3.5 py-2 text-xs font-medium text-slate-800 shadow-md backdrop-blur-md">
           <span
             className={`inline-block h-2 w-2 shrink-0 rounded-full ${
               selectedStop
@@ -308,6 +310,25 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
             }`}
           />
           <span className="truncate">{statusLabel}</span>
+          {selectedStop && selectedTourism && (
+            <div className="flex items-center gap-1 shrink-0 ml-1">
+              <button
+                type="button"
+                onClick={() => setMapDetailOpen(!isMapDetailOpen)}
+                className="rounded-full bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-800 px-2 py-0.5 text-[10px] font-bold transition-colors"
+              >
+                {isMapDetailOpen ? '경로 보기' : '상세 ▾'}
+              </button>
+              <button
+                type="button"
+                aria-label="도보 경로 닫기"
+                onClick={() => setSelectedTourism(null)}
+                className="w-5 h-5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center text-[10px] font-bold transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
