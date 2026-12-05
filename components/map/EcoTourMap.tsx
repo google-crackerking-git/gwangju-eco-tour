@@ -117,10 +117,34 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     return () => resizeObserver.disconnect();
   }, [map]);
 
-  // 선택된 정류장이나 관광지가 변경될 때 중심 이동 및 확대
+  // 선택된 정류장이나 관광지(및 도보 경로)가 변경될 때 지도 영역 맞춤
   useEffect(() => {
     if (!map) return;
-    
+
+    if (selectedStop && selectedTourism) {
+      const bounds = new kakao.maps.LatLngBounds();
+      bounds.extend(new kakao.maps.LatLng(selectedStop.lat, selectedStop.lng));
+      bounds.extend(new kakao.maps.LatLng(selectedTourism.mapy, selectedTourism.mapx));
+      if (walkRoute?.path) {
+        walkRoute.path.forEach((pt) => {
+          bounds.extend(new kakao.maps.LatLng(pt.lat, pt.lng));
+        });
+      }
+
+      const isMobile = window.innerWidth < 768;
+      if (isMobile) {
+        const bottomSheetReserve = Math.min(420, Math.round(window.innerHeight * 0.54));
+        map.setBounds(bounds, 72, 44, bottomSheetReserve, 44);
+      } else {
+        map.setBounds(bounds, 84, 60, 60, 60);
+      }
+
+      if (map.getLevel() < 2) {
+        map.setLevel(2);
+      }
+      return;
+    }
+
     let targetLat = 0;
     let targetLng = 0;
 
@@ -135,7 +159,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     }
 
     const targetPos = new kakao.maps.LatLng(targetLat, targetLng);
-    
+
     // 즉시 이동 및 줌 (애니메이션 충돌 방지)
     map.setLevel(4);
     map.setCenter(targetPos);
@@ -152,7 +176,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       }
     }, 50);
 
-  }, [map, selectedStop, selectedTourism]);
+  }, [map, selectedStop, selectedTourism, walkRoute]);
 
 
 

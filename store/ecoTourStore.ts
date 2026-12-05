@@ -34,6 +34,8 @@ interface EcoTourState {
   setNearbyTourism: (places: TourismPlace[]) => void;
   selectedTourism: TourismPlace | null;
   setSelectedTourism: (place: TourismPlace | null) => void;
+  isMapDetailOpen: boolean;
+  setMapDetailOpen: (open: boolean) => void;
   walkRoute: WalkRouteData | null;
   setWalkRoute: (route: WalkRouteData | null) => void;
   isTourismLoading: boolean;
@@ -65,6 +67,7 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
     selectedStop: null,
     nearbyTourism: [],
     selectedTourism: null,
+    isMapDetailOpen: false,
     walkRoute: null,
     busStops: [],
     selectedBusRoute: null,
@@ -81,6 +84,7 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
     selectedStop: null,
     nearbyTourism: [],
     selectedTourism: null,
+    isMapDetailOpen: false,
     walkRoute: null,
     selectedRouteDir: 'up', // 기본값으로 정방향(상행) 선택
   }),
@@ -110,8 +114,11 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
   selectedTourism: null,
   setSelectedTourism: (place) => set((state) => ({
     selectedTourism: place,
+    isMapDetailOpen: false,
     walkRoute: place ? state.walkRoute : null,
   })),
+  isMapDetailOpen: false,
+  setMapDetailOpen: (open) => set({ isMapDetailOpen: open }),
   walkRoute: null,
   setWalkRoute: (route) => set({ walkRoute: route }),
   isTourismLoading: false,
@@ -141,6 +148,7 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
     selectedStop: null,
     nearbyTourism: [],
     selectedTourism: null,
+    isMapDetailOpen: false,
     walkRoute: null,
     isTourismLoading: false,
     isMobileSheetOpen: false,

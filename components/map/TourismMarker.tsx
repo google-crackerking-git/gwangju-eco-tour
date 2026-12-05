@@ -28,7 +28,7 @@ export default function TourismMarker({ place, isSelected, onSelect }: TourismMa
   const [hovered, setHovered] = useState(false);
   const [detailInfo, setDetailInfo] = useState<any>(null);
   const [loading, setLoading] = useState(false);
-  const { allTourism, setSelectedTourism, selectedStop } = useEcoTourStore();
+  const { allTourism, setSelectedTourism, selectedStop, isMapDetailOpen, setMapDetailOpen } = useEcoTourStore();
 
   useEffect(() => {
     if (isSelected && !detailInfo && !loading) {
@@ -86,26 +86,71 @@ export default function TourismMarker({ place, isSelected, onSelect }: TourismMa
           </div>
         </CustomOverlayMap>
       )}
-      {isSelected && (
-        <CustomOverlayMap position={{ lat: place.mapy, lng: place.mapx }} yAnchor={1.2} zIndex={30} clickable={true}>
+      {isSelected && !isMapDetailOpen && (
+        <CustomOverlayMap position={{ lat: place.mapy, lng: place.mapx }} yAnchor={1.85} zIndex={25} clickable={true}>
+          <div
+            className="flex items-center gap-1.5 rounded-full border-2 bg-white pl-2.5 pr-1.5 py-1 shadow-lg whitespace-nowrap"
+            style={{ borderColor: color }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-xs font-extrabold text-slate-900 max-w-[160px] truncate">
+              {icon} {place.title}
+            </span>
+            <button
+              type="button"
+              onClick={() => setMapDetailOpen(true)}
+              className="rounded-full bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-800 px-2 py-0.5 text-[10px] font-bold transition-colors"
+            >
+              상세 ▾
+            </button>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={() => {
+                setMapDetailOpen(false);
+                setSelectedTourism(null);
+              }}
+              className="w-5 h-5 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center text-[10px] font-bold"
+            >
+              ✕
+            </button>
+          </div>
+        </CustomOverlayMap>
+      )}
+      {isSelected && isMapDetailOpen && (
+        <CustomOverlayMap position={{ lat: place.mapy, lng: place.mapx }} yAnchor={1.15} zIndex={30} clickable={true}>
           <div 
             className="bg-white rounded-xl shadow-xl overflow-hidden flex flex-col relative" 
             style={{ width: 'min(320px, calc(100vw - 2rem))', maxHeight: 'min(420px, 50dvh)' }}
             onWheel={(e) => e.stopPropagation()}
             onTouchMove={(e) => e.stopPropagation()}
           >
-            {/* 닫기 버튼 */}
-            <button
-              type="button"
-              aria-label="닫기"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedTourism(null);
-              }}
-              className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/70 transition-colors z-20 shadow-sm"
-            >
-              ✕
-            </button>
+            {/* 접기 / 닫기 버튼 */}
+            <div className="absolute top-2 right-2 flex items-center gap-1.5 z-20">
+              <button
+                type="button"
+                aria-label="간략히 보기"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMapDetailOpen(false);
+                }}
+                className="px-2 h-7 rounded-full bg-black/55 text-white text-[11px] font-bold flex items-center justify-center hover:bg-black/75 transition-colors shadow-sm"
+              >
+                경로 보기 ▲
+              </button>
+              <button
+                type="button"
+                aria-label="닫기"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMapDetailOpen(false);
+                  setSelectedTourism(null);
+                }}
+                className="w-7 h-7 rounded-full bg-black/55 text-white flex items-center justify-center hover:bg-black/75 transition-colors shadow-sm"
+              >
+                ✕
+              </button>
+            </div>
 
             {/* Header Image or Gallery */}
             {detailInfo?.gallery?.length > 0 ? (

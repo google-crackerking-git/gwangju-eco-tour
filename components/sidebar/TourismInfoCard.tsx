@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { TourismPlace, FavoritePlace, VisitRecord } from '@/types';
 import { CONTENT_TYPE_LABELS, CONTENT_TYPE_ICONS, CONTENT_TYPE_COLORS } from '@/types';
 import FavoriteButton from '@/components/my/FavoriteButton';
@@ -35,10 +35,17 @@ export default function TourismInfoCard({
   const [imageError, setImageError] = useState(false);
   const [detailInfo, setDetailInfo] = useState<any>(null);
   const [isManuallyExpanded, setIsManuallyExpanded] = useState(!compact);
+  const cardRef = useRef<HTMLDivElement>(null);
   const { allTourism, selectedTourism, setSelectedTourism, selectedStop, walkRoute } = useEcoTourStore();
 
   const isSelectedOnMap = selectedTourism?.contentId === place.contentId;
   const isExpanded = !compact || isManuallyExpanded || isSelectedOnMap;
+
+  useEffect(() => {
+    if (isSelectedOnMap && cardRef.current) {
+      cardRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [isSelectedOnMap]);
 
   useEffect(() => {
     if (!place) return;
@@ -203,6 +210,7 @@ export default function TourismInfoCard({
 
   return (
     <div
+      ref={cardRef}
       className={`bg-white rounded-2xl shadow-lg overflow-hidden animate-fade-in-up border flex flex-col ${
         isSelectedOnMap ? 'border-blue-400 ring-2 ring-blue-100' : 'border-gray-100'
       }`}
