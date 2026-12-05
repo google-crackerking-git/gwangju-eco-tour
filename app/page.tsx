@@ -282,7 +282,7 @@ export default function HomePage() {
 
       {/* ─── 모바일 하단 시트 ──────────────────────────────────── */}
       <div className="md:hidden">
-        {/* 모바일 하단 시트 (정류장/역 선택 후 — 기본 36dvh로 지도 약 64% 확보) */}
+        {/* 모바일 하단 시트 (정류장/역 선택 후 — 기본 40dvh로 지도 약 60% 확보) */}
         {selectedStop && (
           <div
             id="mobile-tourism-sheet"
@@ -290,7 +290,7 @@ export default function HomePage() {
               isMobileSheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-56px)]'
             }`}
             style={{
-              maxHeight: isMobileDetailTall ? '62dvh' : '36dvh',
+              maxHeight: isMobileDetailTall ? '62dvh' : '40dvh',
               paddingBottom: 'env(safe-area-inset-bottom)',
             }}
           >
@@ -347,7 +347,7 @@ export default function HomePage() {
             <div
               className="overflow-y-auto px-3 pb-6 bg-gray-50/40"
               style={{
-                maxHeight: `calc(${isMobileDetailTall ? '62dvh' : '36dvh'} - 56px - env(safe-area-inset-bottom))`,
+                maxHeight: `calc(${isMobileDetailTall ? '62dvh' : '40dvh'} - 56px - env(safe-area-inset-bottom))`,
               }}
             >
               {selectedStop.type === 'bus' && (
@@ -393,12 +393,12 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 모바일 하단 교통 패널 (접기/펼치기 가능 — 38dvh로 지도 영역 약 62% 확보) */}
+        {/* 모바일 하단 교통 패널 (접기/펼치기 가능 — 40dvh로 지도 영역 약 60% 확보) */}
         {!selectedStop && (
           <div
             className="fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_35px_rgba(15,23,42,0.16)] border-t border-slate-200/80 z-40 flex flex-col transition-all duration-300"
             style={{
-              height: isMobileTransportCollapsed ? 'calc(48px + env(safe-area-inset-bottom))' : '38dvh',
+              height: isMobileTransportCollapsed ? 'calc(48px + env(safe-area-inset-bottom))' : '40dvh',
               paddingBottom: 'env(safe-area-inset-bottom)',
             }}
           >

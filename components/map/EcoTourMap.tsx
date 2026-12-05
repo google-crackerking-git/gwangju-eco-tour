@@ -137,7 +137,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       const isMobile = window.innerWidth < 768;
       const topSafe = isMobile ? 104 : 116;
       const bottomSheetReserve = isMobile
-        ? Math.min(400, Math.round(window.innerHeight * 0.38))
+        ? Math.min(430, Math.round(window.innerHeight * 0.41))
         : 64;
       const sidePad = isMobile ? 48 : 84;
 
@@ -171,7 +171,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       const openTop = 68; // 상단 HUD 아래 여백
 
       if (window.innerWidth < 768) {
-        const bottomSheetReserve = isMobileSheetOpen ? Math.round(window.innerHeight * 0.36) : 56;
+        const bottomSheetReserve = isMobileSheetOpen ? Math.round(window.innerHeight * 0.40) : 56;
         const openBottom = Math.max(openTop + 100, containerHeight - bottomSheetReserve);
         const targetY = (openTop + openBottom) / 2;
         // panBy(+dy)는 지도 중심을 아래로 내려 마커를 화면 위쪽(열린 영역 중앙)으로 올립니다.
