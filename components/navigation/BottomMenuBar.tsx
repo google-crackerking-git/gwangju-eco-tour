@@ -131,9 +131,9 @@ export default function BottomMenuBar() {
     },
   ];
 
-  // 모든 메뉴 아이템에 100% 동일한 크기·여백·정렬을 적용하는 공통 클래스
+  // 상단 흰색 사이드바/바텀시트/지도와 뚜렷하게 구분되는 고대비 다크 네이비 타일 스타일 (전 메뉴 100% 동일 크기)
   const itemClassName =
-    'group relative flex h-12 sm:h-11 w-full flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-blue-50/80 hover:border-blue-200 text-slate-700 hover:text-[#1E3A8A] px-1 sm:px-3 transition-all select-none';
+    'group relative flex h-12 sm:h-11 w-full flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/22 active:bg-white/28 hover:border-emerald-300/60 text-white px-1 sm:px-3 shadow-xs transition-all select-none';
 
   const nickname = session?.user?.name ?? '사용자';
   const avatarSrc = session?.user?.image ?? null;
@@ -142,8 +142,9 @@ export default function BottomMenuBar() {
     <nav
       id="bottom-menu-bar"
       aria-label="하단 메인 메뉴"
-      className="shrink-0 z-50 bg-white border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
+      className="shrink-0 z-50 border-t-2 border-emerald-400/35 shadow-[0_-6px_24px_rgba(15,23,42,0.28)]"
       style={{
+        background: 'linear-gradient(90deg, #0D1E42 0%, #152E66 58%, #164434 100%)',
         paddingBottom: 'env(safe-area-inset-bottom)',
       }}
     >
@@ -152,16 +153,16 @@ export default function BottomMenuBar() {
         {menuItems.map((item) => {
           const inner = (
             <>
-              <span className="relative flex h-5 w-5 items-center justify-center shrink-0 text-slate-600 group-hover:text-[#1E3A8A] transition-colors">
+              <span className="relative flex h-5 w-5 items-center justify-center shrink-0 text-emerald-200 group-hover:text-white transition-colors">
                 {item.icon}
                 {item.badge && (
-                  <span className="w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white absolute -top-0.5 -right-1 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-amber-400 ring-2 ring-[#152E66] absolute -top-0.5 -right-1 animate-pulse" />
                 )}
               </span>
-              <span className="text-[10px] sm:hidden font-bold leading-tight truncate max-w-full">
+              <span className="text-[10px] sm:hidden font-bold leading-tight truncate max-w-full text-white">
                 {item.mobileLabel}
               </span>
-              <span className="hidden sm:inline text-xs font-bold leading-none truncate">
+              <span className="hidden sm:inline text-xs font-bold leading-none truncate text-white">
                 {item.label}
               </span>
             </>
@@ -199,8 +200,8 @@ export default function BottomMenuBar() {
         <div ref={profileRef} className="relative w-full">
           {status === 'loading' ? (
             <div className={`${itemClassName} animate-pulse pointer-events-none`}>
-              <span className="h-4 w-4 rounded-full bg-slate-200" />
-              <span className="h-2.5 w-10 rounded bg-slate-200" />
+              <span className="h-4 w-4 rounded-full bg-white/25" />
+              <span className="h-2.5 w-10 rounded bg-white/25" />
             </div>
           ) : session ? (
             <>
@@ -218,17 +219,17 @@ export default function BottomMenuBar() {
                     alt={`${nickname} 프로필`}
                     width={20}
                     height={20}
-                    className="h-5 w-5 rounded-full object-cover shrink-0 ring-1 ring-slate-200"
+                    className="h-5 w-5 rounded-full object-cover shrink-0 ring-2 ring-emerald-300/70"
                   />
                 ) : (
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#1E3A8A] text-[10px] font-bold text-white shrink-0">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-400 text-[10px] font-extrabold text-slate-950 shrink-0">
                     {nickname.charAt(0)}
                   </span>
                 )}
-                <span className="text-[10px] sm:hidden font-bold leading-tight truncate max-w-full">
+                <span className="text-[10px] sm:hidden font-bold leading-tight truncate max-w-full text-white">
                   내 정보
                 </span>
-                <span className="hidden sm:inline text-xs font-bold leading-none truncate">
+                <span className="hidden sm:inline text-xs font-bold leading-none truncate text-white">
                   {nickname}
                 </span>
               </button>
@@ -262,23 +263,20 @@ export default function BottomMenuBar() {
             <button
               type="button"
               onClick={() => signIn('kakao')}
-              title="카카오 로그인"
-              aria-label="카카오 로그인"
+              title="로그인"
+              aria-label="로그인"
               className={itemClassName}
             >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FEE500] text-slate-950 shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-                  <path
-                    d="M12 3C6.477 3 2 6.582 2 11c0 2.823 1.706 5.307 4.285 6.84L5.2 21.3a.5.5 0 0 0 .72.545l4.37-2.62A12.5 12.5 0 0 0 12 19c5.523 0 10-3.582 10-8s-4.477-8-10-8z"
-                    fill="currentColor"
-                  />
+              <span className="flex h-5 w-5 items-center justify-center shrink-0 text-emerald-200 group-hover:text-white transition-colors">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
               </span>
-              <span className="text-[10px] sm:hidden font-bold leading-tight truncate max-w-full">
+              <span className="text-[10px] sm:hidden font-bold leading-tight truncate max-w-full text-white">
                 로그인
               </span>
-              <span className="hidden sm:inline text-xs font-bold leading-none truncate">
-                카카오 로그인
+              <span className="hidden sm:inline text-xs font-bold leading-none truncate text-white">
+                로그인
               </span>
             </button>
           )}
