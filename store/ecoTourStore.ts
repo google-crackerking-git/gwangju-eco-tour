@@ -2,7 +2,7 @@
 // 지도 상태, 선택된 노선/정류장, 관광지 정보, 사이드바 상태 등 관리
 
 import { create } from 'zustand';
-import type { BusRoute, BusStop, SubwayStation, TourismPlace, SelectedStop, TransportMode, WalkRouteData } from '@/types';
+import type { BusRoute, BusStationSummary, BusStop, SubwayStation, TourismPlace, SelectedStop, TransportMode, WalkRouteData } from '@/types';
 
 interface EcoTourState {
   // ─── 교통 모드 ─────────────────────────────────
@@ -12,6 +12,8 @@ interface EcoTourState {
   // ─── 버스 상태 ─────────────────────────────────
   busRoutes: BusRoute[];
   setBusRoutes: (routes: BusRoute[]) => void;
+  allBusStations: BusStationSummary[];
+  setAllBusStations: (stations: BusStationSummary[]) => void;
   selectedBusRoute: BusRoute | null;
   setSelectedBusRoute: (route: BusRoute | null) => void;
   busStops: BusStop[];
@@ -77,6 +79,8 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
   // 버스
   busRoutes: [],
   setBusRoutes: (routes) => set({ busRoutes: routes }),
+  allBusStations: [],
+  setAllBusStations: (stations) => set({ allBusStations: stations }),
   selectedBusRoute: null,
   setSelectedBusRoute: (route) => set({
     selectedBusRoute: route,

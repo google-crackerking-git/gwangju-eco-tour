@@ -19,6 +19,15 @@ export interface BusStop {
   dir?: 'up' | 'down';  // 상하행 구분
 }
 
+export interface BusStationSummary {
+  nodeId: string;
+  nodeName: string;
+  arsId: string;
+  lat: number;
+  lng: number;
+  nextStop?: string;
+}
+
 export interface BusArrivalInfo {
   lineId: string;
   lineName: string;

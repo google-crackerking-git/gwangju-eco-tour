@@ -456,6 +456,26 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
         />
       ))}
 
+      {/* 정류장 검색으로 직접 선택된 정류장이 현재 노선 목록에 없을 때도 지도에 마커 표시 */}
+      {transportMode === 'bus' &&
+        selectedStop?.type === 'bus' &&
+        !visibleStops.some((s) => s.nodeId === selectedStop.id) && (
+          <BusStopMarker
+            key={`searched-${selectedStop.id}`}
+            stop={{
+              nodeId: selectedStop.id,
+              nodeName: selectedStop.name,
+              arsId: selectedStop.arsId,
+              lat: selectedStop.lat,
+              lng: selectedStop.lng,
+              nodeOrder: 0,
+            }}
+            isSelected={true}
+            hasTourism={filteredTourism.length > 0}
+            onSelect={() => onStopSelect(selectedStop)}
+          />
+        )}
+
       {/* 지하철역 마커 */}
       {transportMode === 'subway' && subwayStations.map((station) => (
         <SubwayStationMarker
