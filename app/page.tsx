@@ -8,7 +8,7 @@ import { useEcoTourStore } from '@/store/ecoTourStore';
 import TransportPanel from '@/components/sidebar/TransportPanel';
 import TourismInfoCard from '@/components/sidebar/TourismInfoCard';
 import BusArrivalPanel from '@/components/sidebar/BusArrivalPanel';
-import LoginButton from '@/components/auth/LoginButton';
+import BottomMenuBar from '@/components/navigation/BottomMenuBar';
 import CharacterLoader from '@/components/character/CharacterLoader';
 import CharacterEmptyState from '@/components/character/CharacterEmptyState';
 import OnboardingModal from '@/components/guide/OnboardingModal';
@@ -53,7 +53,6 @@ export default function HomePage() {
     activeCategories,
     setAllTourism,
     allTourism,
-    hasActiveNotice,
   } = useEcoTourStore();
 
   // 초기 로딩 시 모든 관광지 데이터 미리 가져오기 (활성 공지 여부는 NoticeModal과 스토어 공유)
@@ -105,9 +104,9 @@ export default function HomePage() {
       <OnboardingModal />
       <NoticeModal />
       <AboutModal />
-      {/* ─── 헤더 ──────────────────────────────────────────────── */}
+      {/* ─── 모바일 전용 슬림 상단 브랜드 바 (데스크톱에서는 좌측 사이드바에 통합) ── */}
       <header
-        className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2.5 shadow-lg border-b border-white/15 z-50 shrink-0"
+        className="md:hidden flex items-center justify-between px-3.5 py-2 shadow-md border-b border-white/15 z-40 shrink-0"
         style={{
           background: 'linear-gradient(135deg, #162E6E 0%, #1E448A 58%, #216E4E 100%)',
         }}
@@ -115,91 +114,80 @@ export default function HomePage() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="flex items-center gap-2.5 text-left min-w-0 shrink-0 focus:outline-none group"
+          className="flex items-center gap-2.5 text-left min-w-0 focus:outline-none group"
           title="홈으로 새로고침"
         >
           <Image
             src="/characters/1.기본형(정면).png"
             alt="오매나"
-            width={36}
-            height={36}
+            width={32}
+            height={32}
             className="rounded-full bg-white/20 ring-2 ring-white/30 shadow-sm shrink-0 group-hover:scale-105 transition-transform"
           />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className="text-white font-black text-sm sm:text-base leading-tight tracking-tight truncate">
+              <h1 className="text-white font-black text-sm leading-tight tracking-tight truncate">
                 광주에코투어
               </h1>
-              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-400/25 text-emerald-100 border border-emerald-300/30 tracking-wider">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-400/25 text-emerald-100 border border-emerald-300/30 tracking-wider">
                 ECO
               </span>
             </div>
-            <p className="text-blue-100/85 text-[10px] sm:text-xs truncate">
+            <p className="text-blue-100/85 text-[10px] truncate">
               탄소중립 대중교통 여행 가이드
             </p>
           </div>
         </button>
-        <div className="flex items-center gap-1.5 md:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="hidden md:flex text-white bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/15 px-3 py-1.5 rounded-full text-xs font-bold transition-all items-center gap-1"
-          >
-            <span>🏠</span> <span>홈</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event('openTutorial'))}
-            className="text-white bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/15 px-2.5 py-1.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1"
-            aria-label="사용법"
-            title="사용법"
-          >
-            <span>💡</span> <span className="hidden sm:inline">사용법</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event('openNotice'))}
-            className="relative text-white bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/15 px-2.5 py-1.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1"
-            aria-label="공지사항"
-            title="공지사항"
-          >
-            <span>📢</span> <span className="hidden sm:inline">공지사항</span>
-            {hasActiveNotice && (
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-blue-900 absolute -top-0.5 -right-0.5 animate-pulse" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event('openAbout'))}
-            className="hidden md:flex text-white bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/15 px-3 py-1.5 rounded-full text-xs font-bold transition-all items-center gap-1"
-            title="서비스 소개"
-          >
-            <span>ℹ️</span> <span>소개</span>
-          </button>
-          <a
-            href="/minigame.html"
-            className="text-slate-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 px-2.5 py-1.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-extrabold transition-all flex items-center gap-1 shadow-md border border-amber-200/80"
-            aria-label="미니게임"
-            title="미니게임"
-          >
-            <span>🎮</span> <span className="hidden sm:inline">미니게임</span>
-          </a>
-          <LoginButton />
-        </div>
       </header>
 
-      {/* ─── 메인 컨텐츠 ────────────────────────────────────────── */}
-      <div className="flex flex-1 overflow-hidden">
+      {/* ─── 상단 메인 영역 (사이드바 + 지도 맵 — 하단 메뉴바 위에서 표시) ──────── */}
+      <div className="relative flex flex-1 min-h-0 overflow-hidden">
         {/* 사이드바 (데스크탑/태블릿) */}
         <aside className={`hidden md:flex flex-col border-r border-gray-200 bg-white overflow-hidden shrink-0 transition-all duration-300 ease-in-out ${isSidebarOpen ? 'w-80 lg:w-96' : 'w-0 border-r-0 opacity-0'}`}>
+          {/* 데스크탑 사이드바 상단 브랜드 헤더 */}
+          <div
+            className="px-4 py-3.5 shrink-0 border-b border-white/15 shadow-xs"
+            style={{
+              background: 'linear-gradient(135deg, #162E6E 0%, #1E448A 58%, #216E4E 100%)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="flex items-center gap-3 text-left w-full min-w-0 focus:outline-none group"
+              title="홈으로 새로고침"
+            >
+              <Image
+                src="/characters/1.기본형(정면).png"
+                alt="오매나"
+                width={40}
+                height={40}
+                className="rounded-full bg-white/20 ring-2 ring-white/30 shadow-sm shrink-0 group-hover:scale-105 transition-transform"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h1 className="text-white font-black text-base leading-tight tracking-tight truncate">
+                    광주에코투어
+                  </h1>
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-400/25 text-emerald-100 border border-emerald-300/30 tracking-wider">
+                    ECO
+                  </span>
+                </div>
+                <p className="text-blue-100/85 text-xs truncate mt-0.5">
+                  탄소중립 대중교통 여행 가이드
+                </p>
+              </div>
+            </button>
+          </div>
+
           {/* 교통 선택 패널 */}
-          <div className="flex-1 min-h-[220px] overflow-y-auto">
+          <div className="flex-1 min-h-[180px] overflow-y-auto">
             <TransportPanel onStopSelect={handleStopSelect} />
           </div>
 
           {/* 관광지 정보 패널 */}
           {selectedStop && (
-            <div className="border-t-2 border-blue-100 overflow-y-auto max-h-[58dvh] bg-gray-50/40">
+            <div className="border-t-2 border-blue-100 overflow-y-auto max-h-[52dvh] bg-gray-50/40">
               <div className="p-3">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -266,7 +254,7 @@ export default function HomePage() {
         </aside>
 
         {/* 지도 영역 */}
-        <main className="flex-1 relative">
+        <main className="flex-1 relative min-w-0">
           <EcoTourMap onStopSelect={handleStopSelect} />
           {/* 데스크탑 사이드바 토글 버튼 */}
           <button
@@ -278,22 +266,20 @@ export default function HomePage() {
             {isSidebarOpen ? '◀' : '▶'}
           </button>
         </main>
-      </div>
 
-      {/* ─── 모바일 하단 시트 ──────────────────────────────────── */}
-      <div className="md:hidden">
-        {/* 모바일 하단 시트 (정류장/역 선택 후 — 기본 40dvh로 지도 약 60% 확보) */}
-        {selectedStop && (
-          <div
-            id="mobile-tourism-sheet"
-            className={`fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl border-t border-gray-200 z-40 transition-all duration-300 ${
-              isMobileSheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-56px)]'
-            }`}
-            style={{
-              maxHeight: isMobileDetailTall ? '62dvh' : '40dvh',
-              paddingBottom: 'env(safe-area-inset-bottom)',
-            }}
-          >
+        {/* ─── 모바일 하단 시트 (하단 메뉴바 바로 위에서 동작) ──────── */}
+        <div className="md:hidden">
+          {/* 모바일 하단 시트 (정류장/역 선택 후 — 기본 40dvh) */}
+          {selectedStop && (
+            <div
+              id="mobile-tourism-sheet"
+              className={`absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl border-t border-gray-200 z-40 transition-all duration-300 ${
+                isMobileSheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-56px)]'
+              }`}
+              style={{
+                maxHeight: isMobileDetailTall ? '60dvh' : '40dvh',
+              }}
+            >
             {/* 핸들 바 */}
             <div
               className="flex flex-col items-center pt-2 pb-1.5 cursor-pointer select-none"
@@ -345,9 +331,9 @@ export default function HomePage() {
 
             {/* 버스 도착 정보 + 관광지 목록 */}
             <div
-              className="overflow-y-auto px-3 pb-6 bg-gray-50/40"
+              className="overflow-y-auto px-3 pb-5 bg-gray-50/40"
               style={{
-                maxHeight: `calc(${isMobileDetailTall ? '62dvh' : '40dvh'} - 56px - env(safe-area-inset-bottom))`,
+                maxHeight: `calc(${isMobileDetailTall ? '60dvh' : '40dvh'} - 56px)`,
               }}
             >
               {selectedStop.type === 'bus' && (
@@ -393,40 +379,43 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 모바일 하단 교통 패널 (접기/펼치기 가능 — 40dvh로 지도 영역 약 60% 확보) */}
-        {!selectedStop && (
-          <div
-            id="mobile-transport-sheet"
-            className="fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_35px_rgba(15,23,42,0.16)] border-t border-slate-200/80 z-40 flex flex-col transition-all duration-300"
-            style={{
-              height: isMobileTransportCollapsed ? 'calc(48px + env(safe-area-inset-bottom))' : '40dvh',
-              paddingBottom: 'env(safe-area-inset-bottom)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setIsMobileTransportCollapsed(!isMobileTransportCollapsed)}
-              className="w-full pt-2 pb-2 px-4 flex flex-col items-center border-b border-slate-100 shrink-0 bg-white rounded-t-3xl"
+          {/* 모바일 하단 교통 패널 (접기/펼치기 가능 — 하단 메뉴바 바로 위에서 동작) */}
+          {!selectedStop && (
+            <div
+              id="mobile-transport-sheet"
+              className="absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_35px_rgba(15,23,42,0.16)] border-t border-slate-200/80 z-40 flex flex-col transition-all duration-300"
+              style={{
+                height: isMobileTransportCollapsed ? '48px' : '40dvh',
+              }}
             >
-              <span className="w-9 h-1 rounded-full bg-slate-300 mb-1.5" />
-              <div className="w-full flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
-                  <span>🚌</span>
-                  {selectedBusRoute
-                    ? `${selectedBusRoute.routeNo}번 노선 선택됨`
-                    : '버스 노선 · 지하철역 선택'}
-                </span>
-                <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full shrink-0">
-                  {isMobileTransportCollapsed ? '열기 ▲' : '지도 크게 ▼'}
-                </span>
+              <button
+                type="button"
+                onClick={() => setIsMobileTransportCollapsed(!isMobileTransportCollapsed)}
+                className="w-full pt-2 pb-2 px-4 flex flex-col items-center border-b border-slate-100 shrink-0 bg-white rounded-t-3xl"
+              >
+                <span className="w-9 h-1 rounded-full bg-slate-300 mb-1.5" />
+                <div className="w-full flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
+                    <span>🚌</span>
+                    {selectedBusRoute
+                      ? `${selectedBusRoute.routeNo}번 노선 선택됨`
+                      : '버스 노선 · 지하철역 선택'}
+                  </span>
+                  <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full shrink-0">
+                    {isMobileTransportCollapsed ? '열기 ▲' : '지도 크게 ▼'}
+                  </span>
+                </div>
+              </button>
+              <div className={`flex-1 overflow-hidden ${isMobileTransportCollapsed ? 'hidden' : 'block'}`}>
+                <TransportPanel onStopSelect={handleStopSelect} mobileCompact />
               </div>
-            </button>
-            <div className={`flex-1 overflow-hidden ${isMobileTransportCollapsed ? 'hidden' : 'block'}`}>
-              <TransportPanel onStopSelect={handleStopSelect} mobileCompact />
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      {/* ─── 하단 확장형 메인 메뉴바 (데스크톱·모바일 공통) ──────── */}
+      <BottomMenuBar />
     </div>
   );
 }
