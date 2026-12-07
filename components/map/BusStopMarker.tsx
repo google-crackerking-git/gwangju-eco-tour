@@ -16,9 +16,24 @@ interface BusStopMarkerProps {
   onSelect: () => void;
 }
 
-// 한국형 버스정류장 표지판 형태 SVG 생성 (기둥 + 받침 + 표지판 + 버스 전면 아이콘)
-function makeBusSignpostSvg(fill: string, stroke: string, strokeWidth: number, poleColor: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 46">
+type SignpostVariant = 'selected' | 'color' | 'gray';
+
+const SIGNPOST_STYLES: Record<SignpostVariant, { fill: string; stroke: string; strokeWidth: number; poleColor: string }> = {
+  selected: { fill: '#1E3A8A', stroke: '#FBBF24', strokeWidth: 3.2, poleColor: '#1E3A8A' },
+  color: { fill: '#1E3A8A', stroke: '#FFFFFF', strokeWidth: 2.2, poleColor: '#1E3A8A' },
+  gray: { fill: '#94A3B8', stroke: '#FFFFFF', strokeWidth: 2.2, poleColor: '#64748B' },
+};
+
+const signpostSvgCache: Record<string, string> = {};
+
+// 한국형 버스정류장 표지판 형태 SVG 생성 (width/height 명시 + 크기별 캐싱으로 카카오맵 줌 리사이즈 즉시 반영)
+function getBusSignpostSvg(variant: SignpostVariant, width: number, height: number): string {
+  const key = `${variant}-${width}x${height}`;
+  const cached = signpostSvgCache[key];
+  if (cached) return cached;
+
+  const { fill, stroke, strokeWidth, poleColor } = SIGNPOST_STYLES[variant];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 36 46">
     <ellipse cx="18" cy="43" rx="6.5" ry="2.2" fill="#0F172A" opacity="0.28"/>
     <rect x="16" y="29" width="4" height="12.5" rx="1.5" fill="${poleColor}" stroke="#FFFFFF" stroke-width="1"/>
     <circle cx="18" cy="41.8" r="2.1" fill="${fill}" stroke="#FFFFFF" stroke-width="1"/>
@@ -31,13 +46,10 @@ function makeBusSignpostSvg(fill: string, stroke: string, strokeWidth: number, p
     <rect x="11" y="23.8" width="3.2" height="2.4" rx="1" fill="#FFFFFF"/>
     <rect x="21.8" y="23.8" width="3.2" height="2.4" rx="1" fill="#FFFFFF"/>
   </svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  const uri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  signpostSvgCache[key] = uri;
+  return uri;
 }
-
-// 3가지 색상 상태별 표지판 SVG 사전 생성 (벡터 기반이라 줌 확대/축소 시 선명도 유지)
-const SIGNPOST_SELECTED_SRC = makeBusSignpostSvg('#1E3A8A', '#FBBF24', 3.2, '#1E3A8A');
-const SIGNPOST_COLOR_SRC = makeBusSignpostSvg('#1E3A8A', '#FFFFFF', 2.2, '#1E3A8A');
-const SIGNPOST_GRAY_SRC = makeBusSignpostSvg('#94A3B8', '#FFFFFF', 2.2, '#64748B');
 
 function BusStopMarker({
   stop,
@@ -60,14 +72,11 @@ function BusStopMarker({
       : hasTourism
         ? 30
         : 21;
-  const width = Math.max(12, Math.round(baseWidth * scale));
-  const height = Math.max(15, Math.round((width * 46) / 36));
+  const width = Math.max(10, Math.round(baseWidth * scale));
+  const height = Math.max(13, Math.round((width * 46) / 36));
 
-  const src = isSelected
-    ? SIGNPOST_SELECTED_SRC
-    : isMuted
-      ? SIGNPOST_GRAY_SRC
-      : SIGNPOST_COLOR_SRC;
+  const variant: SignpostVariant = isSelected ? 'selected' : isMuted ? 'gray' : 'color';
+  const src = getBusSignpostSvg(variant, width, height);
 
   return (
     <>

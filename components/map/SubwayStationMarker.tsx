@@ -14,10 +14,18 @@ interface SubwayStationMarkerProps {
   onSelect: () => void;
 }
 
+const subwaySvgCache: Record<string, string> = {};
+
 // Figma 디자인 키트(Marker / Subway Station) 기반 광주 1호선 지하철역 핀 SVG
-function makeSubwayPinSvg(stroke: string, strokeWidth: number): string {
-  const tipStrokeWidth = strokeWidth > 2.5 ? 1.8 : 1.4;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 44">
+function getSubwayPinSvg(isSelected: boolean, width: number, height: number): string {
+  const key = `${isSelected ? 'sel' : 'def'}-${width}x${height}`;
+  const cached = subwaySvgCache[key];
+  if (cached) return cached;
+
+  const stroke = isSelected ? '#FBBF24' : '#FFFFFF';
+  const strokeWidth = isSelected ? 3.2 : 2.2;
+  const tipStrokeWidth = isSelected ? 1.8 : 1.4;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 36 44">
     <ellipse cx="18" cy="41.5" rx="6" ry="2" fill="#0F172A" opacity="0.28"/>
     <path d="M13 30 L18 40 L23 30 Z" fill="#7C3AED" stroke="${stroke}" stroke-width="${tipStrokeWidth}" stroke-linejoin="round"/>
     <rect x="3" y="2" width="30" height="29" rx="8" fill="#7C3AED" stroke="${stroke}" stroke-width="${strokeWidth}"/>
@@ -27,17 +35,17 @@ function makeSubwayPinSvg(stroke: string, strokeWidth: number): string {
     <circle cx="21.8" cy="19.5" r="1.4" fill="#7C3AED"/>
     <path d="M13 24 L10.5 27.5 M23 24 L25.5 27.5 M11.5 26.2 L24.5 26.2" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
   </svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  const uri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  subwaySvgCache[key] = uri;
+  return uri;
 }
-
-const SUBWAY_DEFAULT_SRC = makeSubwayPinSvg('#FFFFFF', 2.2);
-const SUBWAY_SELECTED_SRC = makeSubwayPinSvg('#FBBF24', 3.2);
 
 function SubwayStationMarker({ station, isSelected, mapLevel = 5, onSelect }: SubwayStationMarkerProps) {
   const { setSelectedStop, setNearbyTourism, selectedTourism } = useEcoTourStore();
   const scale = getMarkerZoomScale(mapLevel, isSelected);
-  const width = Math.max(14, Math.round((isSelected ? 36 : 28) * scale));
-  const height = Math.max(17, Math.round((width * 44) / 36));
+  const width = Math.max(12, Math.round((isSelected ? 36 : 28) * scale));
+  const height = Math.max(15, Math.round((width * 44) / 36));
+  const src = getSubwayPinSvg(isSelected, width, height);
 
   return (
     <>
@@ -47,7 +55,7 @@ function SubwayStationMarker({ station, isSelected, mapLevel = 5, onSelect }: Su
         onClick={onSelect}
         zIndex={isSelected ? 15 : 5}
         image={{
-          src: isSelected ? SUBWAY_SELECTED_SRC : SUBWAY_DEFAULT_SRC,
+          src,
           size: { width, height },
           options: {
             offset: { x: Math.round(width / 2), y: height },

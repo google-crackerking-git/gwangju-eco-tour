@@ -2,14 +2,15 @@
 
 export function getMarkerZoomScale(level: number, isSelected = false): number {
   let scale: number;
-  if (level <= 2) scale = 1.22;
-  else if (level === 3) scale = 1.1;
+  if (level <= 1) scale = 1.6;
+  else if (level === 2) scale = 1.38;
+  else if (level === 3) scale = 1.18;
   else if (level === 4) scale = 1.0;
-  else if (level === 5) scale = 0.88;
-  else if (level === 6) scale = 0.74;
-  else if (level === 7) scale = 0.62;
-  else scale = 0.5;
+  else if (level === 5) scale = 0.78;
+  else if (level === 6) scale = 0.58;
+  else if (level === 7) scale = 0.44;
+  else scale = 0.36;
 
   // 선택된 마커는 축소 시에도 쉽게 찾을 수 있도록 최소 크기 보장
-  return isSelected ? Math.max(scale, 0.85) : scale;
+  return isSelected ? Math.max(scale, 0.8) : scale;
 }

@@ -38,47 +38,42 @@ const CATEGORY_GLYPHS: Record<TourismContentType, string> = {
 };
 
 const FALLBACK_GLYPH = `<circle cx="18" cy="16.5" r="4.5" fill="#FFFFFF"/>`;
+const tourismSvgCache: Record<string, string> = {};
 
-function makeTourismPinSvg(fill: string, glyph: string, stroke: string, strokeWidth: number): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 44">
+function getTourismPinSvg(
+  contentTypeId: TourismContentType,
+  isSelected: boolean,
+  width: number,
+  height: number
+): string {
+  const key = `${contentTypeId}-${isSelected ? 'sel' : 'def'}-${width}x${height}`;
+  const cached = tourismSvgCache[key];
+  if (cached) return cached;
+
+  const fill = CONTENT_TYPE_COLORS[contentTypeId] ?? '#475569';
+  const glyph = CATEGORY_GLYPHS[contentTypeId] ?? FALLBACK_GLYPH;
+  const stroke = isSelected ? '#FBBF24' : '#FFFFFF';
+  const strokeWidth = isSelected ? 3.2 : 2.2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 36 44">
     <ellipse cx="18" cy="41.5" rx="5.5" ry="1.8" fill="#0F172A" opacity="0.28"/>
     <path d="M18 2 C9.7 2 3 8.7 3 17 C3 27.2 18 40 18 40 C18 40 33 27.2 33 17 C33 8.7 26.3 2 18 2 Z" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
     ${glyph}
   </svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  const uri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  tourismSvgCache[key] = uri;
+  return uri;
 }
-
-const CONTENT_TYPES: TourismContentType[] = [12, 14, 39, 32, 38];
-
-const TOURISM_PIN_DEFAULT = Object.fromEntries(
-  CONTENT_TYPES.map((type) => [
-    type,
-    makeTourismPinSvg(CONTENT_TYPE_COLORS[type], CATEGORY_GLYPHS[type], '#FFFFFF', 2.2),
-  ])
-) as Record<TourismContentType, string>;
-
-const TOURISM_PIN_SELECTED = Object.fromEntries(
-  CONTENT_TYPES.map((type) => [
-    type,
-    makeTourismPinSvg(CONTENT_TYPE_COLORS[type], CATEGORY_GLYPHS[type], '#FBBF24', 3.2),
-  ])
-) as Record<TourismContentType, string>;
-
-const FALLBACK_DEFAULT_SRC = makeTourismPinSvg('#475569', FALLBACK_GLYPH, '#FFFFFF', 2.2);
-const FALLBACK_SELECTED_SRC = makeTourismPinSvg('#475569', FALLBACK_GLYPH, '#FBBF24', 3.2);
 
 function TourismMarker({ place, isSelected, mapLevel = 5, onSelect }: TourismMarkerProps) {
   const [hovered, setHovered] = useState(false);
   const { setSidebarOpen, setMobileSheetOpen } = useEcoTourStore();
   const scale = getMarkerZoomScale(mapLevel, Boolean(isSelected));
-  const width = Math.max(14, Math.round((isSelected ? 36 : 28) * scale));
-  const height = Math.max(17, Math.round((width * 44) / 36));
+  const width = Math.max(12, Math.round((isSelected ? 36 : 28) * scale));
+  const height = Math.max(15, Math.round((width * 44) / 36));
 
   const color = CONTENT_TYPE_COLORS[place.contentTypeId] ?? '#475569';
   const icon = CONTENT_TYPE_ICONS[place.contentTypeId] ?? '📍';
-  const src = isSelected
-    ? (TOURISM_PIN_SELECTED[place.contentTypeId] ?? FALLBACK_SELECTED_SRC)
-    : (TOURISM_PIN_DEFAULT[place.contentTypeId] ?? FALLBACK_DEFAULT_SRC);
+  const src = getTourismPinSvg(place.contentTypeId, Boolean(isSelected), width, height);
 
   return (
     <>
