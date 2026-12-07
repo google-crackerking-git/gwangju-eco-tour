@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { memo } from 'react';
 import { MapMarker, CustomOverlayMap } from 'react-kakao-maps-sdk';
 import type { SubwayStation } from '@/types';
 import { useEcoTourStore } from '@/store/ecoTourStore';
@@ -14,24 +14,30 @@ interface SubwayStationMarkerProps {
   onSelect: () => void;
 }
 
-export default function SubwayStationMarker({ station, isSelected, hasTourism, mapLevel = 5, onSelect }: SubwayStationMarkerProps) {
+// Figma 디자인 키트(Marker / Subway Station) 기반 광주 1호선 지하철역 핀 SVG
+function makeSubwayPinSvg(stroke: string, strokeWidth: number): string {
+  const tipStrokeWidth = strokeWidth > 2.5 ? 1.8 : 1.4;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 44">
+    <ellipse cx="18" cy="41.5" rx="6" ry="2" fill="#0F172A" opacity="0.28"/>
+    <path d="M13 30 L18 40 L23 30 Z" fill="#7C3AED" stroke="${stroke}" stroke-width="${tipStrokeWidth}" stroke-linejoin="round"/>
+    <rect x="3" y="2" width="30" height="29" rx="8" fill="#7C3AED" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+    <rect x="10.5" y="7" width="15" height="16.5" rx="3.5" fill="#FFFFFF"/>
+    <rect x="12.8" y="9.5" width="10.4" height="6.5" rx="1.5" fill="#7C3AED"/>
+    <circle cx="14.2" cy="19.5" r="1.4" fill="#7C3AED"/>
+    <circle cx="21.8" cy="19.5" r="1.4" fill="#7C3AED"/>
+    <path d="M13 24 L10.5 27.5 M23 24 L25.5 27.5 M11.5 26.2 L24.5 26.2" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+const SUBWAY_DEFAULT_SRC = makeSubwayPinSvg('#FFFFFF', 2.2);
+const SUBWAY_SELECTED_SRC = makeSubwayPinSvg('#FBBF24', 3.2);
+
+function SubwayStationMarker({ station, isSelected, mapLevel = 5, onSelect }: SubwayStationMarkerProps) {
   const { setSelectedStop, setNearbyTourism, selectedTourism } = useEcoTourStore();
   const scale = getMarkerZoomScale(mapLevel, isSelected);
-  const iconSize = Math.max(14, Math.round((isSelected ? 36 : 28) * scale));
-
-  const subwaySvg = encodeURIComponent(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
-      <rect x="2" y="2" width="24" height="24" rx="6" fill="#7C3AED" stroke="white" stroke-width="2"/>
-      <text x="14" y="19" fill="white" font-size="14" text-anchor="middle">🚇</text>
-    </svg>
-  `);
-  
-  const selectedSubwaySvg = encodeURIComponent(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
-      <rect x="2" y="2" width="32" height="32" rx="8" fill="#7C3AED" stroke="#FBBF24" stroke-width="4"/>
-      <text x="18" y="24" fill="white" font-size="18" text-anchor="middle">🚇</text>
-    </svg>
-  `);
+  const width = Math.max(14, Math.round((isSelected ? 36 : 28) * scale));
+  const height = Math.max(17, Math.round((width * 44) / 36));
 
   return (
     <>
@@ -39,13 +45,17 @@ export default function SubwayStationMarker({ station, isSelected, hasTourism, m
         position={{ lat: station.lat, lng: station.lng }}
         title={station.stationName}
         onClick={onSelect}
+        zIndex={isSelected ? 15 : 5}
         image={{
-          src: `data:image/svg+xml;utf8,${isSelected ? selectedSubwaySvg : subwaySvg}`,
-          size: { width: iconSize, height: iconSize },
+          src: isSelected ? SUBWAY_SELECTED_SRC : SUBWAY_DEFAULT_SRC,
+          size: { width, height },
+          options: {
+            offset: { x: Math.round(width / 2), y: height },
+          },
         }}
       />
       {isSelected && !selectedTourism && (
-        <CustomOverlayMap position={{ lat: station.lat, lng: station.lng }} yAnchor={1.2} zIndex={30} clickable={true}>
+        <CustomOverlayMap position={{ lat: station.lat, lng: station.lng }} yAnchor={1.35} zIndex={30} clickable={true}>
           <div 
             className="bg-white rounded-xl shadow-xl overflow-hidden flex flex-col border border-purple-200" 
             style={{ width: '250px' }}
@@ -78,3 +88,5 @@ export default function SubwayStationMarker({ station, isSelected, hasTourism, m
     </>
   );
 }
+
+export default memo(SubwayStationMarker);
