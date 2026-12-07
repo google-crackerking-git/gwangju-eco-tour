@@ -249,13 +249,39 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     if (!bounds) return;
     const sw = bounds.getSouthWest();
     const ne = bounds.getNorthEast();
-    setMapViewport({
+    const next = {
       swLat: sw.getLat(),
       swLng: sw.getLng(),
       neLat: ne.getLat(),
       neLng: ne.getLng(),
       level: targetMap.getLevel(),
+    };
+    setMapViewport((prev) => {
+      if (
+        prev &&
+        prev.level === next.level &&
+        Math.abs(prev.swLat - next.swLat) < 1e-5 &&
+        Math.abs(prev.swLng - next.swLng) < 1e-5 &&
+        Math.abs(prev.neLat - next.neLat) < 1e-5 &&
+        Math.abs(prev.neLng - next.neLng) < 1e-5
+      ) {
+        return prev;
+      }
+      return next;
     });
+  }, []);
+
+  const handleMapCreate = useCallback(
+    (targetMap: kakao.maps.Map) => {
+      setMap(targetMap);
+      syncMapViewport(targetMap);
+    },
+    [syncMapViewport]
+  );
+
+  const handleMapDragStart = useCallback(() => {
+    isFollowingUserRef.current = false;
+    setIsFollowingUser(false);
   }, []);
 
   // 전체 버스 정류소 목록 초기 로딩 (서버 24시간 캐시 사용)
@@ -660,17 +686,9 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
         center={{ lat: GWANGJU_CENTER.lat, lng: GWANGJU_CENTER.lng }}
       style={{ width: '100%', height: '100%' }}
       level={5}
-      onCreate={(m) => {
-        setMap(m);
-        syncMapViewport(m);
-      }}
-      onIdle={(m) => {
-        syncMapViewport(m);
-      }}
-      onDragStart={() => {
-        isFollowingUserRef.current = false;
-        setIsFollowingUser(false);
-      }}
+      onCreate={handleMapCreate}
+      onIdle={syncMapViewport}
+      onDragStart={handleMapDragStart}
       onClick={() => {
         // 사용자가 명시적으로 X버튼이나 닫기 버튼을 눌러야만 닫히도록 변경됨
         // (지도 바깥쪽 클릭 시 닫히지 않음)
