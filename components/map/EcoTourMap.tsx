@@ -8,7 +8,7 @@ import BusStopMarker from './BusStopMarker';
 import SubwayStationMarker from './SubwayStationMarker';
 import TourismMarker from './TourismMarker';
 import CharacterLoader from '@/components/character/CharacterLoader';
-import type { SelectedStop, WalkRouteData } from '@/types';
+import type { BusStationSummary, SelectedStop, WalkRouteData } from '@/types';
 
 // 거리 계산 함수 (Haversine)
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
@@ -47,6 +47,8 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   const {
     transportMode,
     busStops,
+    allBusStations,
+    setAllBusStations,
     selectedBusRoute,
     selectedRouteDir,
     subwayStations,
@@ -66,6 +68,13 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   } = useEcoTourStore();
 
   const [map, setMap] = useState<kakao.maps.Map | null>(null);
+  const [mapViewport, setMapViewport] = useState<{
+    swLat: number;
+    swLng: number;
+    neLat: number;
+    neLng: number;
+    level: number;
+  } | null>(null);
   // 사용자 위치는 지도 화면 표시용 일회성 메모리 상태만 사용하며 저장소·서버로 절대 저장/전송하지 않습니다.
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isFollowingUser, setIsFollowingUser] = useState(true);
@@ -235,6 +244,37 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     );
   };
 
+  const syncMapViewport = useCallback((targetMap: kakao.maps.Map) => {
+    const bounds = targetMap.getBounds();
+    if (!bounds) return;
+    const sw = bounds.getSouthWest();
+    const ne = bounds.getNorthEast();
+    setMapViewport({
+      swLat: sw.getLat(),
+      swLng: sw.getLng(),
+      neLat: ne.getLat(),
+      neLng: ne.getLng(),
+      level: targetMap.getLevel(),
+    });
+  }, []);
+
+  // 전체 버스 정류소 목록 초기 로딩 (서버 24시간 캐시 사용)
+  useEffect(() => {
+    if (allBusStations.length > 0) return;
+    const controller = new AbortController();
+    fetch('/api/bus/stations', { signal: controller.signal })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          setAllBusStations(json.data as BusStationSummary[]);
+        }
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+      });
+    return () => controller.abort();
+  }, [allBusStations.length, setAllBusStations]);
+
   // 지도 컨테이너 크기 변경(사이드바 토글 등) 시 레이아웃 재계산
   useEffect(() => {
     if (!map) return;
@@ -325,6 +365,91 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     return busStops.filter(stop => stop.dir === selectedRouteDir);
   }, [busStops, selectedRouteDir]);
 
+  const visibleRouteStopIds = useMemo(
+    () => new Set(visibleStops.map((s) => s.nodeId)),
+    [visibleStops]
+  );
+
+  const activeTourism = useMemo(
+    () => allTourism.filter((p) => activeCategories.includes(p.contentTypeId)),
+    [allTourism, activeCategories]
+  );
+
+  const hasTourismWithinRadius = useCallback(
+    (lat: number, lng: number, radiusMeters: number) => {
+      const latDelta = radiusMeters / 111000;
+      const lngDelta = radiusMeters / 88000;
+      for (const place of activeTourism) {
+        if (
+          Math.abs(lat - place.mapy) <= latDelta &&
+          Math.abs(lng - place.mapx) <= lngDelta &&
+          getDistance(lat, lng, place.mapy, place.mapx) <= radiusMeters
+        ) {
+          return true;
+        }
+      }
+      return false;
+    },
+    [activeTourism]
+  );
+
+  // 현재 지도 화면(viewport) 안에 들어오는 전체 버스 정류장 필터링 (모바일 성능 최적화)
+  const viewportBackgroundStops = useMemo(() => {
+    if (transportMode !== 'bus' || !mapViewport || allBusStations.length === 0) {
+      return [];
+    }
+
+    const latPad = (mapViewport.neLat - mapViewport.swLat) * 0.12;
+    const lngPad = (mapViewport.neLng - mapViewport.swLng) * 0.12;
+    const minLat = mapViewport.swLat - latPad;
+    const maxLat = mapViewport.neLat + latPad;
+    const minLng = mapViewport.swLng - lngPad;
+    const maxLng = mapViewport.neLng + lngPad;
+
+    const inBounds: BusStationSummary[] = [];
+    for (const s of allBusStations) {
+      if (visibleRouteStopIds.has(s.nodeId)) continue;
+      if (selectedStop?.type === 'bus' && selectedStop.id === s.nodeId) continue;
+      if (s.lat >= minLat && s.lat <= maxLat && s.lng >= minLng && s.lng <= maxLng) {
+        inBounds.push(s);
+      }
+    }
+
+    const maxMarkers = mapViewport.level <= 5 ? 350 : mapViewport.level === 6 ? 220 : 160;
+    if (inBounds.length <= maxMarkers) {
+      return inBounds;
+    }
+
+    // 축소된 지도에서는 관광지 연계 정류장을 우선 포함하고 나머지는 균등 샘플링
+    const withTour: BusStationSummary[] = [];
+    const withoutTour: BusStationSummary[] = [];
+    for (const s of inBounds) {
+      if (hasTourismWithinRadius(s.lat, s.lng, 300)) {
+        withTour.push(s);
+      } else {
+        withoutTour.push(s);
+      }
+    }
+
+    const result: BusStationSummary[] = [];
+    if (withTour.length <= maxMarkers) {
+      result.push(...withTour);
+      const remaining = maxMarkers - result.length;
+      if (remaining > 0 && withoutTour.length > 0) {
+        const step = Math.max(1, Math.ceil(withoutTour.length / remaining));
+        for (let i = 0; i < withoutTour.length && result.length < maxMarkers; i += step) {
+          result.push(withoutTour[i]);
+        }
+      }
+    } else {
+      const step = Math.max(1, Math.ceil(withTour.length / maxMarkers));
+      for (let i = 0; i < withTour.length && result.length < maxMarkers; i += step) {
+        result.push(withTour[i]);
+      }
+    }
+    return result;
+  }, [transportMode, mapViewport, allBusStations, visibleRouteStopIds, selectedStop, hasTourismWithinRadius]);
+
   // 버스 노선 선택 시 전체 정류장이 상단 HUD/모바일 하단 시트에 가려지지 않도록 여백을 두고 bounds 설정
   useEffect(() => {
     if (!map || transportMode !== 'bus' || visibleStops.length === 0) return;
@@ -349,28 +474,23 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
 
   const stopsWithTourism = useMemo(() => {
     const set = new Set<string>();
-    busStops.forEach(stop => {
-      for (const place of allTourism) {
-        if (activeCategories.includes(place.contentTypeId)) {
-          if (getDistance(stop.lat, stop.lng, place.mapy, place.mapx) <= 300) {
-            set.add(stop.nodeId);
-            break;
-          }
-        }
+    visibleStops.forEach((stop) => {
+      if (hasTourismWithinRadius(stop.lat, stop.lng, 300)) {
+        set.add(stop.nodeId);
       }
     });
-    subwayStations.forEach(station => {
-      for (const place of allTourism) {
-        if (activeCategories.includes(place.contentTypeId)) {
-          if (getDistance(station.lat, station.lng, place.mapy, place.mapx) <= 500) {
-            set.add(String(station.stationId));
-            break;
-          }
-        }
+    viewportBackgroundStops.forEach((stop) => {
+      if (hasTourismWithinRadius(stop.lat, stop.lng, 300)) {
+        set.add(stop.nodeId);
+      }
+    });
+    subwayStations.forEach((station) => {
+      if (hasTourismWithinRadius(station.lat, station.lng, 500)) {
+        set.add(String(station.stationId));
       }
     });
     return set;
-  }, [busStops, subwayStations, allTourism, activeCategories]);
+  }, [visibleStops, viewportBackgroundStops, subwayStations, hasTourismWithinRadius]);
 
   // 정류장/역과 관광지가 모두 선택되면 OpenRouteService 도보 경로 조회 (클라이언트 캐시)
   useEffect(() => {
@@ -539,8 +659,14 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       <Map
         center={{ lat: GWANGJU_CENTER.lat, lng: GWANGJU_CENTER.lng }}
       style={{ width: '100%', height: '100%' }}
-      level={7}
-      onCreate={setMap}
+      level={5}
+      onCreate={(m) => {
+        setMap(m);
+        syncMapViewport(m);
+      }}
+      onIdle={(m) => {
+        syncMapViewport(m);
+      }}
       onDragStart={() => {
         isFollowingUserRef.current = false;
         setIsFollowingUser(false);
@@ -564,13 +690,42 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           </div>
         </CustomOverlayMap>
       )}
-      {/* 버스 정류장 마커 */}
+      {/* 전체 버스 정류장 마커 (노선 미선택 시 컬러, 노선 선택 시 미포함 정류장은 회색 처리) */}
+      {transportMode === 'bus' && viewportBackgroundStops.map((station) => (
+        <BusStopMarker
+          key={`bg-${station.nodeId}`}
+          stop={{
+            nodeId: station.nodeId,
+            nodeName: station.nodeName,
+            arsId: station.arsId,
+            lat: station.lat,
+            lng: station.lng,
+            nodeOrder: 0,
+          }}
+          isSelected={false}
+          isMuted={Boolean(selectedBusRoute)}
+          hasTourism={stopsWithTourism.has(station.nodeId)}
+          zIndex={1}
+          onSelect={() => onStopSelect({
+            type: 'bus',
+            id: station.nodeId,
+            name: station.nodeName,
+            arsId: station.arsId,
+            lat: station.lat,
+            lng: station.lng,
+          })}
+        />
+      ))}
+
+      {/* 선택된 버스 노선의 경유 정류장 마커 (항상 컬러 강조) */}
       {transportMode === 'bus' && visibleStops.map((stop) => (
         <BusStopMarker
           key={stop.nodeId}
           stop={stop}
           isSelected={selectedStop?.id === stop.nodeId}
+          isMuted={false}
           hasTourism={stopsWithTourism.has(stop.nodeId)}
+          zIndex={5}
           onSelect={() => onStopSelect({
             type: 'bus',
             id: stop.nodeId,
@@ -582,10 +737,10 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
         />
       ))}
 
-      {/* 정류장 검색으로 직접 선택된 정류장이 현재 노선 목록에 없을 때도 지도에 마커 표시 */}
+      {/* 직접 선택(또는 검색)된 정류장이 현재 노선 목록에 없을 때도 최상단 컬러 마커로 표시 */}
       {transportMode === 'bus' &&
         selectedStop?.type === 'bus' &&
-        !visibleStops.some((s) => s.nodeId === selectedStop.id) && (
+        !visibleRouteStopIds.has(selectedStop.id) && (
           <BusStopMarker
             key={`searched-${selectedStop.id}`}
             stop={{
@@ -597,7 +752,9 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
               nodeOrder: 0,
             }}
             isSelected={true}
+            isMuted={false}
             hasTourism={filteredTourism.length > 0}
+            zIndex={10}
             onSelect={() => onStopSelect(selectedStop)}
           />
         )}
