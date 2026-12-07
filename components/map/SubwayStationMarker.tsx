@@ -4,16 +4,20 @@ import { useState, useEffect } from 'react';
 import { MapMarker, CustomOverlayMap } from 'react-kakao-maps-sdk';
 import type { SubwayStation } from '@/types';
 import { useEcoTourStore } from '@/store/ecoTourStore';
+import { getMarkerZoomScale } from '@/lib/map-scale';
 
 interface SubwayStationMarkerProps {
   station: SubwayStation;
   isSelected: boolean;
   hasTourism?: boolean;
+  mapLevel?: number;
   onSelect: () => void;
 }
 
-export default function SubwayStationMarker({ station, isSelected, hasTourism, onSelect }: SubwayStationMarkerProps) {
+export default function SubwayStationMarker({ station, isSelected, hasTourism, mapLevel = 5, onSelect }: SubwayStationMarkerProps) {
   const { setSelectedStop, setNearbyTourism, selectedTourism } = useEcoTourStore();
+  const scale = getMarkerZoomScale(mapLevel, isSelected);
+  const iconSize = Math.max(14, Math.round((isSelected ? 36 : 28) * scale));
 
   const subwaySvg = encodeURIComponent(`
     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
@@ -37,7 +41,7 @@ export default function SubwayStationMarker({ station, isSelected, hasTourism, o
         onClick={onSelect}
         image={{
           src: `data:image/svg+xml;utf8,${isSelected ? selectedSubwaySvg : subwaySvg}`,
-          size: isSelected ? { width: 36, height: 36 } : { width: 28, height: 28 },
+          size: { width: iconSize, height: iconSize },
         }}
       />
       {isSelected && !selectedTourism && (

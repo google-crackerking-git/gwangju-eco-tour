@@ -419,9 +419,13 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     [activeTourism]
   );
 
-  // 현재 지도 화면(viewport) 안에 들어오는 전체 버스 정류장 필터링 (모바일 성능 최적화)
+  // 현재 지도 화면(viewport) 안에 들어오는 전체 버스 정류장 필터링 (광역 축소 시 숨김 + 모바일 성능 최적화)
   const viewportBackgroundStops = useMemo(() => {
     if (transportMode !== 'bus' || !mapViewport || allBusStations.length === 0) {
+      return [];
+    }
+    // 지도를 크게 축소(level >= 7)하면 배경 정류장은 숨겨 지도 가독성과 성능을 유지
+    if (mapViewport.level >= 7) {
       return [];
     }
 
@@ -688,6 +692,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       level={5}
       onCreate={handleMapCreate}
       onIdle={syncMapViewport}
+      onZoomChanged={syncMapViewport}
       onDragStart={handleMapDragStart}
       onClick={() => {
         // 사용자가 명시적으로 X버튼이나 닫기 버튼을 눌러야만 닫히도록 변경됨
@@ -723,6 +728,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           isSelected={false}
           isMuted={Boolean(selectedBusRoute)}
           hasTourism={stopsWithTourism.has(station.nodeId)}
+          mapLevel={mapViewport?.level ?? 5}
           zIndex={1}
           onSelect={() => onStopSelect({
             type: 'bus',
@@ -743,6 +749,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           isSelected={selectedStop?.id === stop.nodeId}
           isMuted={false}
           hasTourism={stopsWithTourism.has(stop.nodeId)}
+          mapLevel={mapViewport?.level ?? 5}
           zIndex={5}
           onSelect={() => onStopSelect({
             type: 'bus',
@@ -772,6 +779,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
             isSelected={true}
             isMuted={false}
             hasTourism={filteredTourism.length > 0}
+            mapLevel={mapViewport?.level ?? 5}
             zIndex={10}
             onSelect={() => onStopSelect(selectedStop)}
           />
@@ -784,6 +792,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           station={station}
           isSelected={selectedStop?.id === String(station.stationId)}
           hasTourism={stopsWithTourism.has(String(station.stationId))}
+          mapLevel={mapViewport?.level ?? 5}
           onSelect={() => onStopSelect({
             type: 'subway',
             id: String(station.stationId),
@@ -803,6 +812,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           key={place.contentId}
           place={place}
           isSelected={selectedTourism?.contentId === place.contentId}
+          mapLevel={mapViewport?.level ?? 5}
           onSelect={() => setSelectedTourism(place)}
         />
       ))}

@@ -3,16 +3,20 @@ import { MapMarker, CustomOverlayMap } from 'react-kakao-maps-sdk';
 import type { TourismPlace } from '@/types';
 import { CONTENT_TYPE_COLORS, CONTENT_TYPE_ICONS } from '@/types';
 import { useEcoTourStore } from '@/store/ecoTourStore';
+import { getMarkerZoomScale } from '@/lib/map-scale';
 
 interface TourismMarkerProps {
   place: TourismPlace;
   isSelected?: boolean;
+  mapLevel?: number;
   onSelect: () => void;
 }
 
-export default function TourismMarker({ place, isSelected, onSelect }: TourismMarkerProps) {
+export default function TourismMarker({ place, isSelected, mapLevel = 5, onSelect }: TourismMarkerProps) {
   const [hovered, setHovered] = useState(false);
   const { setSidebarOpen, setMobileSheetOpen } = useEcoTourStore();
+  const scale = getMarkerZoomScale(mapLevel, Boolean(isSelected));
+  const iconSize = Math.max(14, Math.round((isSelected ? 36 : 28) * scale));
 
   const color = CONTENT_TYPE_COLORS[place.contentTypeId] ?? '#666666';
   const icon = CONTENT_TYPE_ICONS[place.contentTypeId] ?? '📍';
@@ -50,7 +54,7 @@ export default function TourismMarker({ place, isSelected, onSelect }: TourismMa
         onMouseOut={() => setHovered(false)}
         image={{
           src: `data:image/svg+xml;utf8,${isSelected ? selectedMarkerSvg : markerSvg}`,
-          size: isSelected ? { width: 36, height: 36 } : { width: 28, height: 28 },
+          size: { width: iconSize, height: iconSize },
         }}
       />
       {hovered && !isSelected && (

@@ -4,66 +4,70 @@ import { memo } from 'react';
 import { MapMarker, CustomOverlayMap } from 'react-kakao-maps-sdk';
 import type { BusStop } from '@/types';
 import { useEcoTourStore } from '@/store/ecoTourStore';
+import { getMarkerZoomScale } from '@/lib/map-scale';
 
 interface BusStopMarkerProps {
   stop: BusStop;
   isSelected: boolean;
   hasTourism?: boolean;
   isMuted?: boolean;
+  mapLevel?: number;
   zIndex?: number;
   onSelect: () => void;
 }
 
-function makeBusStopSvg(size: number, fill: string, stroke: string, strokeWidth: number, fontSize: number): string {
-  const r = size / 2 - strokeWidth / 2;
-  const cx = size / 2;
-  const textY = Math.round(size * 0.67);
-  return `data:image/svg+xml;utf8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${cx}" cy="${cx}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/><text x="${cx}" y="${textY}" fill="white" font-size="${fontSize}" text-anchor="middle">🚏</text></svg>`
-  )}`;
+// 한국형 버스정류장 표지판 형태 SVG 생성 (기둥 + 받침 + 표지판 + 버스 전면 아이콘)
+function makeBusSignpostSvg(fill: string, stroke: string, strokeWidth: number, poleColor: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 46">
+    <ellipse cx="18" cy="43" rx="6.5" ry="2.2" fill="#0F172A" opacity="0.28"/>
+    <rect x="16" y="29" width="4" height="12.5" rx="1.5" fill="${poleColor}" stroke="#FFFFFF" stroke-width="1"/>
+    <circle cx="18" cy="41.8" r="2.1" fill="${fill}" stroke="#FFFFFF" stroke-width="1"/>
+    <rect x="3" y="2" width="30" height="29" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+    <rect x="8" y="5.5" width="20" height="2.6" rx="1.3" fill="#FFFFFF" opacity="0.38"/>
+    <rect x="9.5" y="10.2" width="17" height="13.8" rx="3" fill="#FFFFFF"/>
+    <rect x="11.5" y="12.2" width="13" height="6.2" rx="1.2" fill="${fill}"/>
+    <circle cx="13.2" cy="21.1" r="1.35" fill="${fill}"/>
+    <circle cx="22.8" cy="21.1" r="1.35" fill="${fill}"/>
+    <rect x="11" y="23.8" width="3.2" height="2.4" rx="1" fill="#FFFFFF"/>
+    <rect x="21.8" y="23.8" width="3.2" height="2.4" rx="1" fill="#FFFFFF"/>
+  </svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-// 5가지 상태별 정류장 아이콘 SVG 사전 생성 (모바일 다수 마커 렌더링 최적화)
-const SELECTED_ICON = {
-  src: makeBusStopSvg(36, '#1E3A8A', '#FBBF24', 4, 18),
-  size: { width: 36, height: 36 },
-};
-const COLOR_NORMAL_ICON = {
-  src: makeBusStopSvg(28, '#1E3A8A', '#FFFFFF', 2, 14),
-  size: { width: 28, height: 28 },
-};
-const COLOR_SMALL_ICON = {
-  src: makeBusStopSvg(18, '#1E3A8A', '#FFFFFF', 1.5, 9),
-  size: { width: 18, height: 18 },
-};
-const GRAY_NORMAL_ICON = {
-  src: makeBusStopSvg(26, '#9CA3AF', '#FFFFFF', 2, 13),
-  size: { width: 26, height: 26 },
-};
-const GRAY_SMALL_ICON = {
-  src: makeBusStopSvg(18, '#9CA3AF', '#FFFFFF', 1.5, 9),
-  size: { width: 18, height: 18 },
-};
+// 3가지 색상 상태별 표지판 SVG 사전 생성 (벡터 기반이라 줌 확대/축소 시 선명도 유지)
+const SIGNPOST_SELECTED_SRC = makeBusSignpostSvg('#1E3A8A', '#FBBF24', 3.2, '#1E3A8A');
+const SIGNPOST_COLOR_SRC = makeBusSignpostSvg('#1E3A8A', '#FFFFFF', 2.2, '#1E3A8A');
+const SIGNPOST_GRAY_SRC = makeBusSignpostSvg('#94A3B8', '#FFFFFF', 2.2, '#64748B');
 
 function BusStopMarker({
   stop,
   isSelected,
   hasTourism = true,
   isMuted = false,
+  mapLevel = 5,
   zIndex,
   onSelect,
 }: BusStopMarkerProps) {
   const { setSelectedStop, setNearbyTourism, selectedTourism } = useEcoTourStore();
 
-  const icon = isSelected
-    ? SELECTED_ICON
+  const scale = getMarkerZoomScale(mapLevel, isSelected);
+  const baseWidth = isSelected
+    ? 36
     : isMuted
       ? hasTourism
-        ? GRAY_NORMAL_ICON
-        : GRAY_SMALL_ICON
+        ? 27
+        : 20
       : hasTourism
-        ? COLOR_NORMAL_ICON
-        : COLOR_SMALL_ICON;
+        ? 30
+        : 21;
+  const width = Math.max(12, Math.round(baseWidth * scale));
+  const height = Math.max(15, Math.round((width * 46) / 36));
+
+  const src = isSelected
+    ? SIGNPOST_SELECTED_SRC
+    : isMuted
+      ? SIGNPOST_GRAY_SRC
+      : SIGNPOST_COLOR_SRC;
 
   return (
     <>
@@ -72,7 +76,13 @@ function BusStopMarker({
         title={stop.nodeName}
         onClick={onSelect}
         zIndex={isSelected ? 10 : zIndex}
-        image={icon}
+        image={{
+          src,
+          size: { width, height },
+          options: {
+            offset: { x: Math.round(width / 2), y: height },
+          },
+        }}
       />
       {isSelected && !selectedTourism && (
         <CustomOverlayMap
