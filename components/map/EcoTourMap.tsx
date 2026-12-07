@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { useKakaoLoader, Map, CustomOverlayMap, Polyline } from 'react-kakao-maps-sdk';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import { GWANGJU_CENTER } from '@/data/subway-stations';
@@ -20,6 +20,18 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
+}
+
+const MAX_GPS_ACCURACY_METERS = 1000;
+
+function isReliableGpsPosition(pos: GeolocationPosition): boolean {
+  const { latitude, longitude, accuracy } = pos.coords;
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return false;
+  // 데스크톱 등 GPS가 없는 기기의 부정확한 IP 기반 위치(> 1km)는 제외
+  if (typeof accuracy === 'number' && Number.isFinite(accuracy) && accuracy > MAX_GPS_ACCURACY_METERS) {
+    return false;
+  }
+  return true;
 }
 
 interface EcoTourMapProps {
@@ -54,51 +66,169 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   } = useEcoTourStore();
 
   const [map, setMap] = useState<kakao.maps.Map | null>(null);
-  // 사용자 위치는 화면 표시용 일회성 메모리 상태만 사용하며 저장소/서버에 절대 저장하지 않습니다.
+  // 사용자 위치는 지도 화면 표시용 일회성 메모리 상태만 사용하며 저장소·서버로 절대 저장/전송하지 않습니다.
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isFollowingUser, setIsFollowingUser] = useState(true);
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [isWalkLoading, setIsWalkLoading] = useState(false);
   const walkCacheRef = useRef<Record<string, WalkRouteData>>({});
+  const isFollowingUserRef = useRef(true);
+  const hasCenteredInitialUserRef = useRef(false);
+  const selectionRef = useRef({
+    selectedStop,
+    selectedTourism,
+    selectedBusRoute,
+    isMobileSheetOpen,
+  });
 
   useEffect(() => {
-    return () => {
-      setUserLocation(null);
+    selectionRef.current = {
+      selectedStop,
+      selectedTourism,
+      selectedBusRoute,
+      isMobileSheetOpen,
     };
-  }, []);
+    if (selectedStop || selectedTourism || selectedBusRoute) {
+      isFollowingUserRef.current = false;
+      setIsFollowingUser(false);
+    }
+  }, [selectedStop, selectedTourism, selectedBusRoute, isMobileSheetOpen]);
 
-  const handleLocateMe = () => {
+  // 상단 HUD와 모바일 하단 시트에 가려지지 않는 열린 지도 영역의 정중앙에 특정 좌표를 배치
+  const centerInOpenArea = useCallback(
+    (targetMap: kakao.maps.Map, lat: number, lng: number, zoomLevel?: number) => {
+      if (typeof window === 'undefined' || !window.kakao?.maps) return;
+      const targetPos = new window.kakao.maps.LatLng(lat, lng);
+      if (typeof zoomLevel === 'number') {
+        targetMap.setLevel(zoomLevel);
+      }
+      targetMap.setCenter(targetPos);
+
+      const container = document.getElementById('map-wrapper');
+      const containerHeight = container?.clientHeight || window.innerHeight;
+      const openTop = 68;
+
+      let dy = 0;
+      if (window.innerWidth < 768) {
+        const { selectedStop: curStop, isMobileSheetOpen: sheetOpen } = selectionRef.current;
+        let bottomSheetReserve = Math.round(window.innerHeight * 0.40);
+        if (curStop) {
+          const tourismSheet = document.getElementById('mobile-tourism-sheet');
+          bottomSheetReserve = sheetOpen
+            ? (tourismSheet && tourismSheet.offsetHeight > 0
+                ? tourismSheet.offsetHeight
+                : Math.round(window.innerHeight * 0.40))
+            : 56;
+        } else {
+          const transportSheet = document.getElementById('mobile-transport-sheet');
+          if (transportSheet && transportSheet.offsetHeight > 0) {
+            bottomSheetReserve = transportSheet.offsetHeight;
+          }
+        }
+        const openBottom = Math.max(openTop + 100, containerHeight - bottomSheetReserve);
+        const targetY = (openTop + openBottom) / 2;
+        dy = Math.round(containerHeight / 2 - targetY);
+      } else {
+        const targetY = (openTop + containerHeight) / 2;
+        dy = Math.round(containerHeight / 2 - targetY);
+      }
+
+      if (dy !== 0) {
+        targetMap.panBy(0, dy);
+      }
+    },
+    []
+  );
+
+  // GPS가 있는 기기(스마트폰 등)에서 실시간 위치 추적 (저장/서버 전송 없음, 언마운트 시 즉시 해제)
+  useEffect(() => {
+    if (!map) return;
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setLocationError('이 브라우저에서는 위치 정보를 지원하지 않습니다.');
+      setUserLocation(null);
       return;
     }
 
-    setIsLocating(true);
-    setLocationError(null);
-
-    navigator.geolocation.getCurrentPosition(
+    const watchId = navigator.geolocation.watchPosition(
       (pos) => {
+        if (!isReliableGpsPosition(pos)) {
+          return;
+        }
         const coords = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         };
         setUserLocation(coords);
-        setIsLocating(false);
+        setLocationError(null);
 
-        if (map && typeof window !== 'undefined' && window.kakao?.maps) {
-          const kakaoLatLng = new window.kakao.maps.LatLng(coords.lat, coords.lng);
-          map.setLevel(4, { animate: true });
-          map.panTo(kakaoLatLng);
+        const { selectedStop: curStop, selectedTourism: curTourism, selectedBusRoute: curRoute } =
+          selectionRef.current;
+        if (isFollowingUserRef.current && !curStop && !curTourism && !curRoute) {
+          const zoomLevel = hasCenteredInitialUserRef.current ? undefined : 4;
+          hasCenteredInitialUserRef.current = true;
+          centerInOpenArea(map, coords.lat, coords.lng, zoomLevel);
+        }
+      },
+      () => {
+        // GPS가 없거나 권한이 거부된 기기에서는 위치 마커를 표시하지 않음
+        setUserLocation(null);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      setUserLocation(null);
+    };
+  }, [map, centerInOpenArea]);
+
+  const handleLocateMe = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('GPS 위치 정보를 지원하지 않는 기기입니다.');
+      return;
+    }
+
+    setLocationError(null);
+    isFollowingUserRef.current = true;
+    setIsFollowingUser(true);
+
+    if (userLocation && map) {
+      hasCenteredInitialUserRef.current = true;
+      centerInOpenArea(map, userLocation.lat, userLocation.lng, 4);
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setIsLocating(false);
+        if (!isReliableGpsPosition(pos)) {
+          setUserLocation(null);
+          isFollowingUserRef.current = false;
+          setIsFollowingUser(false);
+          setLocationError('GPS가 없는 기기에서는 내 위치를 표시할 수 없습니다.');
+          return;
+        }
+        const coords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        setUserLocation(coords);
+        if (map) {
+          hasCenteredInitialUserRef.current = true;
+          centerInOpenArea(map, coords.lat, coords.lng, 4);
         }
       },
       (err) => {
         setIsLocating(false);
+        isFollowingUserRef.current = false;
+        setIsFollowingUser(false);
         if (err.code === err.PERMISSION_DENIED) {
           setLocationError('위치 권한이 거부되었습니다. 브라우저 설정에서 허용해주세요.');
         } else if (err.code === err.TIMEOUT) {
-          setLocationError('위치 확인 시간이 초과되었습니다. 다시 시도해주세요.');
+          setLocationError('GPS 신호를 확인하지 못했습니다. 다시 시도해주세요.');
         } else {
-          setLocationError('현재 위치를 가져오지 못했습니다.');
+          setLocationError('GPS가 없는 기기이거나 현재 위치를 확인할 수 없습니다.');
         }
       },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
@@ -373,9 +503,13 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
           type="button"
           onClick={handleLocateMe}
           disabled={isLocating}
-          title="내 위치로 이동 (위치 정보는 저장되지 않습니다)"
-          aria-label="내 위치로 이동 (위치 정보는 저장되지 않습니다)"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-white/90 text-slate-700 shadow-md backdrop-blur-md transition hover:bg-white hover:text-[#1E3A8A] active:scale-95 disabled:opacity-70"
+          title="내 위치로 이동 (위치 정보는 저장·전송되지 않습니다)"
+          aria-label="내 위치로 이동 (위치 정보는 저장·전송되지 않습니다)"
+          className={`flex h-10 w-10 items-center justify-center rounded-full border shadow-md backdrop-blur-md transition active:scale-95 disabled:opacity-70 ${
+            isFollowingUser && userLocation
+              ? 'border-emerald-300 bg-emerald-50/95 text-emerald-700 hover:bg-emerald-100'
+              : 'border-white/60 bg-white/90 text-slate-700 hover:bg-white hover:text-[#1E3A8A]'
+          }`}
         >
           {isLocating ? (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#1E3A8A] border-t-transparent" />
@@ -407,34 +541,26 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       style={{ width: '100%', height: '100%' }}
       level={7}
       onCreate={setMap}
+      onDragStart={() => {
+        isFollowingUserRef.current = false;
+        setIsFollowingUser(false);
+      }}
       onClick={() => {
         // 사용자가 명시적으로 X버튼이나 닫기 버튼을 눌러야만 닫히도록 변경됨
         // (지도 바깥쪽 클릭 시 닫히지 않음)
       }}
     >
-      {/* 현재 위치 GPS 오버레이 (저장 없이 메모리에서만 일시 표시) */}
+      {/* 현재 위치 GPS 오버레이 (저장/서버 전송 없이 메모리에서만 실시간 표시) */}
       {userLocation && (
         <CustomOverlayMap position={userLocation} zIndex={15}>
-          <div className="relative flex flex-col items-center">
+          <div className="pointer-events-none relative flex flex-col items-center">
             <div className="relative flex items-center justify-center">
               <div className="absolute h-7 w-7 animate-ping rounded-full bg-emerald-400/60" />
               <div className="relative h-4 w-4 rounded-full border-2 border-white bg-emerald-500 shadow-md" />
             </div>
-            <div className="mt-1 flex items-center gap-1 rounded-full bg-slate-900/85 px-2 py-0.5 text-[10px] font-semibold text-white shadow">
-              <span>내 위치</span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setUserLocation(null);
-                }}
-                title="내 위치 표시 지우기"
-                aria-label="내 위치 표시 지우기"
-                className="text-slate-300 hover:text-white leading-none"
-              >
-                ✕
-              </button>
-            </div>
+            <span className="mt-1 rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-semibold text-white shadow whitespace-nowrap">
+              내 위치
+            </span>
           </div>
         </CustomOverlayMap>
       )}
