@@ -84,6 +84,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   const walkCacheRef = useRef<Record<string, WalkRouteData>>({});
   const isFollowingUserRef = useRef(true);
   const hasCenteredInitialUserRef = useRef(false);
+  const lastCenteredCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
   const selectionRef = useRef({
     selectedStop,
     selectedTourism,
@@ -104,35 +105,63 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     }
   }, [selectedStop, selectedTourism, selectedBusRoute, isMobileSheetOpen]);
 
-  // 상단 HUD와 모바일 하단 시트에 가려지지 않는 열린 지도 영역의 정중앙에 특정 좌표를 배치
+  const syncMapViewport = useCallback((targetMap: kakao.maps.Map) => {
+    const bounds = targetMap.getBounds();
+    if (!bounds) return;
+    const sw = bounds.getSouthWest();
+    const ne = bounds.getNorthEast();
+    const next = {
+      swLat: sw.getLat(),
+      swLng: sw.getLng(),
+      neLat: ne.getLat(),
+      neLng: ne.getLng(),
+      level: targetMap.getLevel(),
+    };
+    setMapViewport((prev) => {
+      if (
+        prev &&
+        prev.level === next.level &&
+        Math.abs(prev.swLat - next.swLat) < 1e-5 &&
+        Math.abs(prev.swLng - next.swLng) < 1e-5 &&
+        Math.abs(prev.neLat - next.neLat) < 1e-5 &&
+        Math.abs(prev.neLng - next.neLng) < 1e-5
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+
+  // 상단 HUD와 모바일 하단 시트에 가려지지 않는 열린 지도 영역의 정중앙에 특정 좌표를 단 한 번의 setCenter로 배치
+  // (setCenter + panBy 연속 호출로 인한 화면 튐과 모바일 마커 깜빡임/사라짐 현상 방지)
   const centerInOpenArea = useCallback(
     (targetMap: kakao.maps.Map, lat: number, lng: number, zoomLevel?: number) => {
       if (typeof window === 'undefined' || !window.kakao?.maps) return;
-      const targetPos = new window.kakao.maps.LatLng(lat, lng);
-      if (typeof zoomLevel === 'number') {
+      if (typeof zoomLevel === 'number' && targetMap.getLevel() !== zoomLevel) {
         targetMap.setLevel(zoomLevel);
       }
-      targetMap.setCenter(targetPos);
 
+      const targetPos = new window.kakao.maps.LatLng(lat, lng);
       const container = document.getElementById('map-wrapper');
       const containerHeight = container?.clientHeight || window.innerHeight;
-      const openTop = 68;
+      const isMobile = window.innerWidth < 768;
+      const openTop = isMobile ? 44 : 60;
 
       let dy = 0;
-      if (window.innerWidth < 768) {
+      if (isMobile) {
         const { selectedStop: curStop, isMobileSheetOpen: sheetOpen } = selectionRef.current;
         let bottomSheetReserve = Math.round(window.innerHeight * 0.40);
         if (curStop) {
           const tourismSheet = document.getElementById('mobile-tourism-sheet');
+          const measured = tourismSheet?.getBoundingClientRect().height ?? 0;
           bottomSheetReserve = sheetOpen
-            ? (tourismSheet && tourismSheet.offsetHeight > 0
-                ? tourismSheet.offsetHeight
-                : Math.round(window.innerHeight * 0.40))
+            ? (measured > 0 ? Math.round(measured) : Math.round(window.innerHeight * 0.40))
             : 56;
         } else {
           const transportSheet = document.getElementById('mobile-transport-sheet');
-          if (transportSheet && transportSheet.offsetHeight > 0) {
-            bottomSheetReserve = transportSheet.offsetHeight;
+          const measured = transportSheet?.getBoundingClientRect().height ?? 0;
+          if (measured > 0) {
+            bottomSheetReserve = Math.round(measured);
           }
         }
         const openBottom = Math.max(openTop + 100, containerHeight - bottomSheetReserve);
@@ -143,11 +172,22 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
         dy = Math.round(containerHeight / 2 - targetY);
       }
 
-      if (dy !== 0) {
-        targetMap.panBy(0, dy);
+      const projection = targetMap.getProjection();
+      if (projection && dy !== 0) {
+        const targetPt = projection.pointFromCoords(targetPos);
+        // 지도 중심을 남쪽(+dy)으로 이동하면 대상 좌표가 화면 위쪽(열린 영역 정중앙)에 위치합니다.
+        const shiftedPos = projection.coordsFromPoint(
+          new window.kakao.maps.Point(targetPt.x, targetPt.y + dy)
+        );
+        targetMap.setCenter(shiftedPos);
+      } else {
+        targetMap.setCenter(targetPos);
       }
+
+      lastCenteredCoordsRef.current = { lat, lng };
+      syncMapViewport(targetMap);
     },
-    []
+    [syncMapViewport]
   );
 
   // GPS가 있는 기기(스마트폰 등)에서 실시간 위치 추적 (저장/서버 전송 없음, 언마운트 시 즉시 해제)
@@ -173,9 +213,17 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
         const { selectedStop: curStop, selectedTourism: curTourism, selectedBusRoute: curRoute } =
           selectionRef.current;
         if (isFollowingUserRef.current && !curStop && !curTourism && !curRoute) {
-          const zoomLevel = hasCenteredInitialUserRef.current ? undefined : 4;
-          hasCenteredInitialUserRef.current = true;
-          centerInOpenArea(map, coords.lat, coords.lng, zoomLevel);
+          const isInitial = !hasCenteredInitialUserRef.current;
+          const prevCentered = lastCenteredCoordsRef.current;
+          const movedMeters = prevCentered
+            ? getDistance(prevCentered.lat, prevCentered.lng, coords.lat, coords.lng)
+            : Infinity;
+
+          // 최초 1회 또는 실제 이동(8m 이상) 시에만 카메라 재중앙 정렬 (정지 중 GPS 미세 흔들림으로 인한 지도 튐 방지)
+          if (isInitial || movedMeters >= 8) {
+            hasCenteredInitialUserRef.current = true;
+            centerInOpenArea(map, coords.lat, coords.lng, isInitial ? 4 : undefined);
+          }
         }
       },
       () => {
@@ -243,33 +291,6 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
   };
-
-  const syncMapViewport = useCallback((targetMap: kakao.maps.Map) => {
-    const bounds = targetMap.getBounds();
-    if (!bounds) return;
-    const sw = bounds.getSouthWest();
-    const ne = bounds.getNorthEast();
-    const next = {
-      swLat: sw.getLat(),
-      swLng: sw.getLng(),
-      neLat: ne.getLat(),
-      neLng: ne.getLng(),
-      level: targetMap.getLevel(),
-    };
-    setMapViewport((prev) => {
-      if (
-        prev &&
-        prev.level === next.level &&
-        Math.abs(prev.swLat - next.swLat) < 1e-5 &&
-        Math.abs(prev.swLng - next.swLng) < 1e-5 &&
-        Math.abs(prev.neLat - next.neLat) < 1e-5 &&
-        Math.abs(prev.neLng - next.neLng) < 1e-5
-      ) {
-        return prev;
-      }
-      return next;
-    });
-  }, []);
 
   const handleMapCreate = useCallback(
     (targetMap: kakao.maps.Map) => {
@@ -354,35 +375,14 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       return;
     }
 
-    const targetPos = new kakao.maps.LatLng(targetLat, targetLng);
-
-    // 즉시 이동 및 줌 (애니메이션 충돌 방지)
-    map.setLevel(4);
-    map.setCenter(targetPos);
-
-    // 상단 HUD와 모바일 하단 시트에 가려지지 않는 열린 영역의 정중앙에 마커가 오도록 보정
+    // 하단 시트가 마운트된 직후 높이를 정확히 반영하도록 다음 프레임에 단 한 번의 setCenter로 정렬
     const timer = setTimeout(() => {
-      const container = document.getElementById('map-wrapper');
-      const containerHeight = container?.clientHeight || window.innerHeight;
-      const openTop = 68; // 상단 HUD 아래 여백
-
-      if (window.innerWidth < 768) {
-        const bottomSheetReserve = isMobileSheetOpen ? Math.round(window.innerHeight * 0.40) : 56;
-        const openBottom = Math.max(openTop + 100, containerHeight - bottomSheetReserve);
-        const targetY = (openTop + openBottom) / 2;
-        // panBy(+dy)는 지도 중심을 아래로 내려 마커를 화면 위쪽(열린 영역 중앙)으로 올립니다.
-        const dy = Math.round(containerHeight / 2 - targetY);
-        map.panBy(0, dy);
-      } else {
-        const targetY = (openTop + containerHeight) / 2;
-        const dy = Math.round(containerHeight / 2 - targetY);
-        map.panBy(0, dy);
-      }
-    }, 60);
+      centerInOpenArea(map, targetLat, targetLng, 4);
+    }, 30);
 
     return () => clearTimeout(timer);
 
-  }, [map, selectedStop, selectedTourism, walkRoute]);
+  }, [map, selectedStop, selectedTourism, walkRoute, centerInOpenArea]);
 
 
 
