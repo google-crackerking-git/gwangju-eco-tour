@@ -3,9 +3,29 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import type { BusStationSummary } from '@/types';
+import { GWANGJU_SUBWAY_LINE1 } from '@/data/subway-stations';
 
 const BIS_BASE_URL = 'http://apis.data.go.kr/6290000/gj_bis';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24시간
+
+// 광주 BIS stationInfo API에 섞여 내려오는 도시철도 1호선 20개 역사 ID (ARS_ID 없음)
+const SUBWAY_NODE_IDS = new Set([
+  '1274', '1277', '1298', '1317', '1325', '1335', '1339', '1341', '1345', '1346',
+  '1347', '1348', '1355', '1356', '1362', '1363', '1364', '1380', '1386', '1387',
+]);
+
+const SUBWAY_STATION_NAMES = new Set(
+  GWANGJU_SUBWAY_LINE1.map((s) => s.stationName.replace(/[·\s]/g, '').replace(/역$/, ''))
+);
+
+function isSubwayStationRecord(station: BusStationSummary): boolean {
+  if (SUBWAY_NODE_IDS.has(station.nodeId)) return true;
+  if (!station.arsId && station.nodeName.endsWith('역')) {
+    const normalized = station.nodeName.replace(/[·\s]/g, '').replace(/역$/, '');
+    if (SUBWAY_STATION_NAMES.has(normalized)) return true;
+  }
+  return false;
+}
 
 let cachedStations: BusStationSummary[] | null = null;
 let cacheExpiresAt = 0;
@@ -98,7 +118,16 @@ export async function GET(request: NextRequest) {
           lng: parseFloat(String(item.LONGITUDE ?? '0')),
           nextStop: String(item.NEXT_BUSSTOP ?? '').trim() || undefined,
         }))
-        .filter((s: BusStationSummary) => s.nodeId && s.nodeName && Number.isFinite(s.lat) && Number.isFinite(s.lng) && s.lat !== 0 && s.lng !== 0);
+        .filter(
+          (s: BusStationSummary) =>
+            s.nodeId &&
+            s.nodeName &&
+            Number.isFinite(s.lat) &&
+            Number.isFinite(s.lng) &&
+            s.lat !== 0 &&
+            s.lng !== 0 &&
+            !isSubwayStationRecord(s)
+        );
 
       cachedStations = stationList;
       cacheExpiresAt = Date.now() + CACHE_TTL_MS;
