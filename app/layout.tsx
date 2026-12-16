@@ -4,6 +4,7 @@ import { Noto_Sans_KR } from 'next/font/google';
 import './globals.css';
 import { SessionProvider } from 'next-auth/react';
 import { auth } from '@/lib/auth';
+import { Analytics } from '@vercel/analytics/next';
 
 const notoSansKr = Noto_Sans_KR({
   subsets: ['latin'],
@@ -119,6 +120,7 @@ export default async function RootLayout({
         <SessionProvider session={session}>
           {children}
         </SessionProvider>
+        <Analytics />
       </body>
     </html>
   );
