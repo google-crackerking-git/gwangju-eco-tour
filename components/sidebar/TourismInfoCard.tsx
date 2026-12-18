@@ -432,6 +432,21 @@ export default function TourismInfoCard({
           </p>
         </div>
 
+        {/* 무장애 여행 편의정보 (TourAPI KorWithService2 데이터가 있는 경우 표시) */}
+        {Array.isArray(detailInfo?.barrierFree) && detailInfo.barrierFree.length > 0 && (
+          <div className="mt-2 rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-3 space-y-1.5 text-xs text-indigo-950">
+            <h4 className="font-bold text-indigo-900 text-xs flex items-center gap-1.5 mb-1">
+              <span>♿</span> 무장애 여행 편의정보
+            </h4>
+            {detailInfo.barrierFree.map((item: { label: string; value: string }, idx: number) => (
+              <p key={idx} className="flex items-start gap-2">
+                <span className="font-semibold text-indigo-700 shrink-0 w-20">{item.label}</span>
+                <span className="leading-snug text-slate-700">{item.value}</span>
+              </p>
+            ))}
+          </div>
+        )}
+
         {/* 반려동물 동반 상세 정보 (API 데이터가 있는 경우에만 표시) */}
         {petPolicy && (
           <div className={`mt-3 pt-3 rounded-xl p-3.5 border ${petPolicy.badgeBg}`}>

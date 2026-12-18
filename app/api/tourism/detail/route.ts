@@ -147,6 +147,46 @@ async function fetchPetInfo(contentId: string) {
   }
 }
 
+interface BarrierFreeItem {
+  label: string;
+  value: string;
+}
+
+const BARRIER_FREE_FIELDS: Array<{ key: string; label: string }> = [
+  { key: 'wheelchair', label: '휠체어' },
+  { key: 'exit', label: '출입통로' },
+  { key: 'elevator', label: '엘리베이터' },
+  { key: 'restroom', label: '장애인 화장실' },
+  { key: 'parking', label: '장애인 주차' },
+  { key: 'stroller', label: '유모차 대여' },
+  { key: 'lactationroom', label: '수유실' },
+  { key: 'braileblock', label: '점자블록' },
+  { key: 'audioguide', label: '오디오가이드' },
+];
+
+async function fetchBarrierFreeInfo(contentId: string): Promise<BarrierFreeItem[]> {
+  const url = `https://apis.data.go.kr/B551011/KorWithService2/detailWithTour2?serviceKey=${API_KEY}&MobileOS=ETC&MobileApp=${MOBILE_APP}&_type=json&contentId=${contentId}`;
+  try {
+    const res = await fetch(url, { next: { revalidate: 86400 } });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const items = data?.response?.body?.items?.item;
+    const raw = (Array.isArray(items) ? items[0] : items) as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object') return [];
+
+    const result: BarrierFreeItem[] = [];
+    for (const { key, label } of BARRIER_FREE_FIELDS) {
+      const cleaned = cleanHtmlText(raw[key]);
+      if (cleaned) {
+        result.push({ label, value: cleaned });
+      }
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
 async function fetchGalleryAndImages(contentId: string, title: string, addr1: string) {
   const keyword = encodeURIComponent(title);
   const galleryUrl = `https://apis.data.go.kr/B551011/PhotoGalleryService1/gallerySearchList1?serviceKey=${API_KEY}&MobileOS=ETC&MobileApp=${MOBILE_APP}&_type=json&keyword=${keyword}&pageNo=1&numOfRows=10`;
@@ -268,6 +308,7 @@ export async function GET(request: NextRequest) {
         overview: heritageData.overview,
         homepage: '',
         intro: null,
+        barrierFree: [],
         petInfo: null,
         gallery: heritageData.gallery,
       },
@@ -276,11 +317,12 @@ export async function GET(request: NextRequest) {
 
   const isCustomId = !/^\d+$/.test(contentId);
 
-  const [common, introRaw, pet, gallery] = isCustomId
-    ? [null, null, null, []]
+  const [common, introRaw, barrierFree, pet, gallery] = isCustomId
+    ? [null, null, [] as BarrierFreeItem[], null, [] as string[]]
     : await Promise.all([
         fetchCommon(contentId),
         fetchIntro(contentId, contentTypeId),
+        fetchBarrierFreeInfo(contentId),
         fetchPetInfo(contentId),
         fetchGalleryAndImages(contentId, title, addr1),
       ]);
@@ -291,6 +333,7 @@ export async function GET(request: NextRequest) {
       overview: common?.overview ? cleanHtmlText(common.overview) : '',
       homepage: extractHomepageUrl(common?.homepage),
       intro: normalizeIntro(introRaw, contentTypeId),
+      barrierFree,
       petInfo: pet
         ? {
             acmpyPsblCpam: pet.acmpyPsblCpam,
