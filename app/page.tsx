@@ -3,7 +3,7 @@
 
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import TransportPanel from '@/components/sidebar/TransportPanel';
 import TourismInfoCard from '@/components/sidebar/TourismInfoCard';
@@ -35,9 +35,124 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
 }
 
 export default function HomePage() {
+  // 모바일 하단 시트 자유 높이 조절 (상단 핸들 바 드래그 시 52px ~ 화면 88% 자유 조절)
   const [isMobileTransportCollapsed, setIsMobileTransportCollapsed] = useState(false);
-  const [isMobileTransportTall, setIsMobileTransportTall] = useState(false);
-  const [isMobileDetailTall, setIsMobileDetailTall] = useState(false);
+  const [transportSheetHeightPx, setTransportSheetHeightPx] = useState<number | null>(null);
+  const [detailSheetHeightPx, setDetailSheetHeightPx] = useState<number | null>(null);
+  const [isDraggingSheet, setIsDraggingSheet] = useState(false);
+
+  const dragStateRef = useRef<{
+    target: 'transport' | 'detail';
+    startY: number;
+    startHeight: number;
+    maxHeight: number;
+    didDrag: boolean;
+  } | null>(null);
+
+  const getMainAreaHeight = () => {
+    const el = document.getElementById('main-map-area');
+    return el?.clientHeight || Math.round(window.innerHeight * 0.84);
+  };
+
+  const getDefaultSheetPx = (ratio = 0.44) => Math.round(getMainAreaHeight() * ratio);
+
+  const handleSheetPointerDown = (
+    target: 'transport' | 'detail',
+    e: React.PointerEvent<HTMLDivElement>
+  ) => {
+    // 내부 버튼(크게/접기/닫기 등) 클릭 시 드래그 시작 방지
+    if ((e.target as HTMLElement).closest('button')) return;
+
+    const sheetEl = document.getElementById(
+      target === 'transport' ? 'mobile-transport-sheet' : 'mobile-tourism-sheet'
+    );
+    const currentHeight = sheetEl?.getBoundingClientRect().height || getDefaultSheetPx(0.44);
+    const maxHeight = Math.round(getMainAreaHeight() * 0.88);
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      target,
+      startY: e.clientY,
+      startHeight: currentHeight,
+      maxHeight,
+      didDrag: false,
+    };
+    setIsDraggingSheet(true);
+  };
+
+  const handleSheetPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const state = dragStateRef.current;
+    if (!state) return;
+
+    const deltaY = state.startY - e.clientY; // 위로 끌면 +값
+    if (Math.abs(deltaY) >= 5) {
+      state.didDrag = true;
+    }
+    if (!state.didDrag) return;
+
+    const clamped = Math.max(52, Math.min(state.maxHeight, Math.round(state.startHeight + deltaY)));
+    if (state.target === 'transport') {
+      if (isMobileTransportCollapsed && clamped > 68) {
+        setIsMobileTransportCollapsed(false);
+      }
+      setTransportSheetHeightPx(clamped);
+    } else {
+      if (!isMobileSheetOpen && clamped > 68) {
+        setMobileSheetOpen(true);
+      }
+      setDetailSheetHeightPx(clamped);
+    }
+  };
+
+  const handleSheetPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const state = dragStateRef.current;
+    if (!state) return;
+
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const deltaY = state.startY - e.clientY;
+    const finalHeight = Math.max(52, Math.min(state.maxHeight, Math.round(state.startHeight + deltaY)));
+
+    if (!state.didDrag) {
+      // 단순 탭: 접기/열기 토글
+      if (state.target === 'transport') {
+        if (isMobileTransportCollapsed) {
+          setIsMobileTransportCollapsed(false);
+          setTransportSheetHeightPx(getDefaultSheetPx(0.44));
+        } else {
+          setIsMobileTransportCollapsed(true);
+        }
+      } else {
+        if (!isMobileSheetOpen) {
+          setMobileSheetOpen(true);
+          setDetailSheetHeightPx(getDefaultSheetPx(0.44));
+        } else {
+          setMobileSheetOpen(false);
+        }
+      }
+    } else if (finalHeight <= 76) {
+      // 바닥 가까이 끌어내리면 깔끔하게 접기
+      if (state.target === 'transport') {
+        setIsMobileTransportCollapsed(true);
+      } else {
+        setMobileSheetOpen(false);
+      }
+    } else {
+      // 사용자가 놓은 높이를 그대로 유지
+      if (state.target === 'transport') {
+        setIsMobileTransportCollapsed(false);
+        setTransportSheetHeightPx(finalHeight);
+      } else {
+        setMobileSheetOpen(true);
+        setDetailSheetHeightPx(finalHeight);
+      }
+    }
+
+    dragStateRef.current = null;
+    setIsDraggingSheet(false);
+  };
   const {
     selectedStop,
     selectedBusRoute,
@@ -75,7 +190,7 @@ export default function HomePage() {
     setSelectedTourism(initialTourism ?? null);
     setIsTourismLoading(true);
     setMobileSheetOpen(true);
-    setIsMobileDetailTall(false);
+    setDetailSheetHeightPx(null);
 
     try {
       const radius = stop.type === 'subway' ? 500 : 300;
@@ -147,7 +262,7 @@ export default function HomePage() {
       </header>
 
       {/* ─── 상단 메인 영역 (사이드바 + 지도 맵 — 하단 메뉴바 위에서 표시) ──────── */}
-      <div className="relative flex flex-1 min-h-0 overflow-hidden">
+      <div id="main-map-area" className="relative flex flex-1 min-h-0 overflow-hidden">
         {/* 사이드바 (데스크탑/태블릿) */}
         <aside className={`hidden md:flex flex-col border-r border-gray-200 bg-white overflow-hidden shrink-0 transition-all duration-300 ease-in-out ${isSidebarOpen ? 'w-80 lg:w-96' : 'w-0 border-r-0 opacity-0'}`}>
           {/* 데스크탑 사이드바 상단 브랜드 헤더 */}
@@ -273,26 +388,34 @@ export default function HomePage() {
           </button>
         </main>
 
-        {/* ─── 모바일 하단 시트 (하단 메뉴바 바로 위에서 동작) ──────── */}
+        {/* ─── 모바일 하단 시트 (상단 핸들 바 드래그로 자유 높이 조절 가능) ──────── */}
         <div className="md:hidden">
-          {/* 모바일 하단 시트 (정류장/역 선택 후 — 기본 40dvh) */}
+          {/* 모바일 하단 시트 (정류장/역 선택 후) */}
           {selectedStop && (
             <div
               id="mobile-tourism-sheet"
-              className={`absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl border-t border-gray-200 z-40 transition-all duration-300 ${
-                isMobileSheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-56px)]'
+              className={`absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-2xl border-t border-gray-200 z-40 flex flex-col ${
+                isDraggingSheet ? '' : 'transition-[height] duration-200 ease-out'
               }`}
               style={{
-                maxHeight: isMobileDetailTall ? '68dvh' : '40dvh',
+                height: !isMobileSheetOpen
+                  ? '52px'
+                  : detailSheetHeightPx !== null
+                    ? `${detailSheetHeightPx}px`
+                    : '40dvh',
               }}
             >
-            {/* 핸들 바 */}
+            {/* 드래그 핸들 바 */}
             <div
-              className="flex flex-col items-center pt-2 pb-1.5 cursor-pointer select-none"
-              onClick={() => setMobileSheetOpen(!isMobileSheetOpen)}
+              onPointerDown={(e) => handleSheetPointerDown('detail', e)}
+              onPointerMove={handleSheetPointerMove}
+              onPointerUp={handleSheetPointerUp}
+              onPointerCancel={handleSheetPointerUp}
+              style={{ touchAction: 'none' }}
+              className="flex flex-col items-center pt-2 pb-1.5 cursor-grab active:cursor-grabbing select-none shrink-0 border-b border-gray-100 rounded-t-3xl bg-white"
             >
-              <div className="w-9 h-1 bg-gray-300 rounded-full mb-1.5" />
-              <div className="flex items-center justify-between w-full px-4 gap-2">
+              <div className="w-11 h-1.5 bg-gray-300 rounded-full mb-1.5" />
+              <div className="flex items-center justify-between w-full px-3.5 gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <p className="font-bold text-sm truncate" style={{ color: '#1E3A8A' }}>
                     📍 {selectedStop.name}
@@ -305,27 +428,40 @@ export default function HomePage() {
                   {isMobileSheetOpen && (
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsMobileDetailTall((prev) => !prev);
+                      onClick={() => {
+                        const tallPx = getDefaultSheetPx(0.75);
+                        const basePx = getDefaultSheetPx(0.44);
+                        const isCurrentlyTall =
+                          detailSheetHeightPx !== null && detailSheetHeightPx >= getDefaultSheetPx(0.62);
+                        setDetailSheetHeightPx(isCurrentlyTall ? basePx : tallPx);
                       }}
                       className="text-blue-700 text-[11px] font-bold px-2 py-1 rounded-lg bg-blue-50 border border-blue-100 hover:bg-blue-100 transition-colors"
                     >
-                      {isMobileDetailTall ? '기본 ▼' : '크게 ▲'}
+                      {detailSheetHeightPx !== null && detailSheetHeightPx >= 420 ? '기본 ▼' : '크게 ▲'}
                     </button>
                   )}
-                  <span className="text-gray-500 text-[11px] font-medium px-2 py-1 rounded-lg bg-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isMobileSheetOpen) {
+                        setMobileSheetOpen(false);
+                      } else {
+                        setMobileSheetOpen(true);
+                        setDetailSheetHeightPx(getDefaultSheetPx(0.44));
+                      }
+                    }}
+                    className="text-gray-600 text-[11px] font-medium px-2 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
+                  >
                     {isMobileSheetOpen ? '접기 ▼' : '펼치기 ▲'}
-                  </span>
+                  </button>
                   <button
                     type="button"
                     aria-label="선택된 정류장 닫기"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                    onClick={() => {
                       setSelectedStop(null);
                       setNearbyTourism([]);
                       setSelectedTourism(null);
-                      setIsMobileDetailTall(false);
+                      setDetailSheetHeightPx(null);
                     }}
                     className="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors"
                   >
@@ -337,10 +473,9 @@ export default function HomePage() {
 
             {/* 버스 도착 정보 + 관광지 목록 */}
             <div
-              className="overflow-y-auto px-3 pb-5 bg-gray-50/40"
-              style={{
-                maxHeight: `calc(${isMobileDetailTall ? '68dvh' : '40dvh'} - 56px)`,
-              }}
+              className={`flex-1 min-h-0 overflow-y-auto px-3 pb-5 bg-gray-50/40 ${
+                isMobileSheetOpen ? 'block' : 'hidden'
+              }`}
             >
               {selectedStop.type === 'bus' && (
                 <div className="pt-2">
@@ -385,32 +520,30 @@ export default function HomePage() {
           </div>
         )}
 
-          {/* 모바일 하단 교통·관광 탐색 패널 (접기 / 기본 40dvh / 크게 68dvh 지원) */}
+          {/* 모바일 하단 교통·관광 탐색 패널 (핸들 바 드래그로 자유 높이 조절) */}
           {!selectedStop && (
             <div
               id="mobile-transport-sheet"
-              className="absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_35px_rgba(15,23,42,0.16)] border-t border-slate-200/80 z-40 flex flex-col transition-all duration-300"
+              className={`absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_35px_rgba(15,23,42,0.16)] border-t border-slate-200/80 z-40 flex flex-col ${
+                isDraggingSheet ? '' : 'transition-[height] duration-200 ease-out'
+              }`}
               style={{
                 height: isMobileTransportCollapsed
-                  ? '48px'
-                  : isMobileTransportTall
-                    ? '68dvh'
+                  ? '52px'
+                  : transportSheetHeightPx !== null
+                    ? `${transportSheetHeightPx}px`
                     : '40dvh',
               }}
             >
               <div
-                role="button"
-                tabIndex={0}
-                onClick={() => setIsMobileTransportCollapsed(!isMobileTransportCollapsed)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setIsMobileTransportCollapsed(!isMobileTransportCollapsed);
-                  }
-                }}
-                className="w-full pt-1.5 pb-1.5 px-3.5 flex flex-col items-center border-b border-slate-100 shrink-0 bg-white rounded-t-3xl cursor-pointer select-none"
+                onPointerDown={(e) => handleSheetPointerDown('transport', e)}
+                onPointerMove={handleSheetPointerMove}
+                onPointerUp={handleSheetPointerUp}
+                onPointerCancel={handleSheetPointerUp}
+                style={{ touchAction: 'none' }}
+                className="w-full pt-2 pb-1.5 px-3.5 flex flex-col items-center border-b border-slate-100 shrink-0 bg-white rounded-t-3xl cursor-grab active:cursor-grabbing select-none"
               >
-                <span className="w-9 h-1 rounded-full bg-slate-300 mb-1" />
+                <span className="w-11 h-1.5 rounded-full bg-slate-300 mb-1.5" />
                 <div className="w-full flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
                     <span>🚌</span>
@@ -422,28 +555,42 @@ export default function HomePage() {
                     {!isMobileTransportCollapsed && (
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsMobileTransportTall((prev) => !prev);
+                        onClick={() => {
+                          const tallPx = getDefaultSheetPx(0.75);
+                          const basePx = getDefaultSheetPx(0.44);
+                          const isCurrentlyTall =
+                            transportSheetHeightPx !== null && transportSheetHeightPx >= getDefaultSheetPx(0.62);
+                          setTransportSheetHeightPx(isCurrentlyTall ? basePx : tallPx);
                         }}
                         className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full hover:bg-emerald-100 transition-colors"
                       >
-                        {isMobileTransportTall ? '기본 ▼' : '크게 ▲'}
+                        {transportSheetHeightPx !== null && transportSheetHeightPx >= 420 ? '기본 ▼' : '크게 ▲'}
                       </button>
                     )}
-                    <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isMobileTransportCollapsed) {
+                          setIsMobileTransportCollapsed(false);
+                          setTransportSheetHeightPx(getDefaultSheetPx(0.44));
+                        } else {
+                          setIsMobileTransportCollapsed(true);
+                        }
+                      }}
+                      className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full hover:bg-blue-100 transition-colors"
+                    >
                       {isMobileTransportCollapsed ? '열기 ▲' : '접기 ▼'}
-                    </span>
+                    </button>
                   </div>
                 </div>
               </div>
-              <div className={`flex-1 overflow-hidden ${isMobileTransportCollapsed ? 'hidden' : 'block'}`}>
+              <div className={`flex-1 min-h-0 overflow-hidden ${isMobileTransportCollapsed ? 'hidden' : 'block'}`}>
                 <TransportPanel
                   onStopSelect={handleStopSelect}
                   mobileCompact
                   onRequestExpand={() => {
                     setIsMobileTransportCollapsed(false);
-                    setIsMobileTransportTall(true);
+                    setTransportSheetHeightPx(getDefaultSheetPx(0.74));
                   }}
                 />
               </div>
