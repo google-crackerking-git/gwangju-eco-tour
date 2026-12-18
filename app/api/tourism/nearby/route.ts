@@ -63,19 +63,13 @@ export async function GET(request: NextRequest) {
       fetchPathPlaces(),
       fetchMarkets(),
       ...CONTENT_TYPES.map(async (contentTypeId) => {
-        const url = new URL(TOUR_API_BASE);
-        url.searchParams.set('serviceKey', serviceKey);
-        url.searchParams.set('numOfRows', '500'); 
-        url.searchParams.set('pageNo', '1');
-        url.searchParams.set('MobileOS', 'ETC');
-        url.searchParams.set('MobileApp', 'GwangjuEcoTour');
-        url.searchParams.set('_type', 'json');
-        url.searchParams.set('mapX', lng);
-        url.searchParams.set('mapY', lat);
-        url.searchParams.set('radius', String(maxRadius)); // max radius in meters
-        url.searchParams.set('contentTypeId', String(contentTypeId));
+        const apiUrl =
+          `${TOUR_API_BASE}?serviceKey=${serviceKey}` +
+          `&numOfRows=500&pageNo=1&MobileOS=ETC&MobileApp=GwangjuEcoTour&_type=json` +
+          `&mapX=${encodeURIComponent(lng)}&mapY=${encodeURIComponent(lat)}` +
+          `&radius=${maxRadius}&contentTypeId=${contentTypeId}`;
 
-        const response = await fetch(url.toString(), {
+        const response = await fetch(apiUrl, {
           next: { revalidate: 86400 } 
         });
 

@@ -403,6 +403,7 @@ export default function TourismSearchList({
               const isOngoing =
                 festival.eventStartDate <= todayYmd &&
                 (!festival.eventEndDate || festival.eventEndDate >= todayYmd);
+              const isEnded = Boolean(festival.eventEndDate && festival.eventEndDate < todayYmd);
               const nearest = findNearestTransit({
                 contentId: festival.contentId,
                 contentTypeId: 14,
@@ -427,10 +428,12 @@ export default function TourismSearchList({
                           className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                             isOngoing
                               ? 'bg-purple-600 text-white'
-                              : 'bg-amber-100 text-amber-800'
+                              : isEnded
+                                ? 'bg-slate-100 text-slate-600'
+                                : 'bg-amber-100 text-amber-800'
                           }`}
                         >
-                          {isOngoing ? '진행중' : '예정'}
+                          {isOngoing ? '진행중' : isEnded ? '최근 행사' : '예정'}
                         </span>
                         <span className="text-[10px] font-semibold text-slate-500">
                           {formatEventDate(festival.eventStartDate)}

@@ -7,12 +7,17 @@ import { fetchPathPlaces, mergePathData } from '@/lib/path';
 import { fetchMarkets, mergeMarkets } from '@/lib/market';
 import { fetchPetTourPlaces, mergePetTourData } from '@/lib/petTour';
 
-const TOUR_API_BASE = 'https://apis.data.go.kr/B551011/KorService2/areaBasedList2';
+// 광주광역시(반경 20km) 전체 TourAPI 조회:
+// 전남광주통합특별시 행정코드 개편(lDongRegnCd=12)으로 기존 areaCode=5가 누락되는 문제를 해결하기 위해
+// 광주 중심좌표(35.1595, 126.8526) 기준 반경 20km locationBasedList2를 사용합니다.
+const TOUR_API_BASE = 'https://apis.data.go.kr/B551011/KorService2/locationBasedList2';
 const CONTENT_TYPES = [12, 14, 39, 32, 38]; // 관광지, 문화시설, 음식점, 숙박, 쇼핑
-const AREA_CODE = 5; // 광주광역시
+const GWANGJU_CENTER_LNG = '126.8526';
+const GWANGJU_CENTER_LAT = '35.1595';
+const GWANGJU_RADIUS = '20000';
 
 export async function GET(request: NextRequest) {
-  const rawKey = process.env.TOUR_API_SERVICE_KEY || '';
+  const rawKey = (process.env.TOUR_API_SERVICE_KEY || '').trim();
   const serviceKey = rawKey.includes('%') ? rawKey : encodeURIComponent(rawKey);
 
   if (!serviceKey) {
@@ -29,17 +34,13 @@ export async function GET(request: NextRequest) {
       fetchMarkets(),
       fetchPetTourPlaces(),
       ...CONTENT_TYPES.map(async (contentTypeId) => {
-        const url = new URL(TOUR_API_BASE);
-        url.searchParams.set('serviceKey', serviceKey);
-        url.searchParams.set('numOfRows', '500'); // 충분히 크게
-        url.searchParams.set('pageNo', '1');
-        url.searchParams.set('MobileOS', 'ETC');
-        url.searchParams.set('MobileApp', 'GwangjuEcoTour');
-        url.searchParams.set('_type', 'json');
-        url.searchParams.set('areaCode', String(AREA_CODE));
-        url.searchParams.set('contentTypeId', String(contentTypeId));
+        const apiUrl =
+          `${TOUR_API_BASE}?serviceKey=${serviceKey}` +
+          `&numOfRows=500&pageNo=1&MobileOS=ETC&MobileApp=GwangjuEcoTour&_type=json` +
+          `&mapX=${GWANGJU_CENTER_LNG}&mapY=${GWANGJU_CENTER_LAT}&radius=${GWANGJU_RADIUS}` +
+          `&contentTypeId=${contentTypeId}`;
 
-        const response = await fetch(url.toString(), {
+        const response = await fetch(apiUrl, {
           next: { revalidate: 86400 }, // 24시간 캐시
         });
 
