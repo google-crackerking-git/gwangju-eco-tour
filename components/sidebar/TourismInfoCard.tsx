@@ -38,7 +38,7 @@ export default function TourismInfoCard({
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [isManuallyExpanded, setIsManuallyExpanded] = useState(!compact);
   const cardRef = useRef<HTMLDivElement>(null);
-  const { allTourism, selectedTourism, setSelectedTourism, selectedStop, walkRoute } = useEcoTourStore();
+  const { allTourism, selectedTourism, setSelectedTourism, updateTourismCoord, selectedStop, walkRoute } = useEcoTourStore();
 
   const isSelectedOnMap = selectedTourism?.contentId === place.contentId;
   const isExpanded = !compact || isManuallyExpanded || isSelectedOnMap;
@@ -54,13 +54,17 @@ export default function TourismInfoCard({
     const controller = new AbortController();
     setIsDetailLoading(true);
     fetch(
-      `/api/tourism/detail?contentId=${encodeURIComponent(place.contentId)}&contentTypeId=${place.contentTypeId}&title=${encodeURIComponent(place.title)}&addr1=${encodeURIComponent(place.addr1 || '')}`,
+      `/api/tourism/detail?contentId=${encodeURIComponent(place.contentId)}&contentTypeId=${place.contentTypeId}&title=${encodeURIComponent(place.title)}&addr1=${encodeURIComponent(place.addr1 || '')}&mapy=${place.mapy}&mapx=${place.mapx}`,
       { signal: controller.signal }
     )
       .then((res) => res.json())
       .then((data) => {
         if (data.success) {
           setDetailInfo(data.data);
+          const vc = data.data?.verifiedCoord;
+          if (vc && Number.isFinite(vc.lat) && Number.isFinite(vc.lng)) {
+            updateTourismCoord(place.contentId, vc.lat, vc.lng);
+          }
         }
       })
       .catch((err) => {

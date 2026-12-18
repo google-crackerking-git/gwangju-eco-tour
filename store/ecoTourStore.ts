@@ -36,6 +36,7 @@ interface EcoTourState {
   setNearbyTourism: (places: TourismPlace[]) => void;
   selectedTourism: TourismPlace | null;
   setSelectedTourism: (place: TourismPlace | null) => void;
+  updateTourismCoord: (contentId: string, lat: number, lng: number) => void;
   isMapDetailOpen: boolean;
   setMapDetailOpen: (open: boolean) => void;
   walkRoute: WalkRouteData | null;
@@ -120,6 +121,18 @@ export const useEcoTourStore = create<EcoTourState>((set) => ({
     selectedTourism: place,
     isMapDetailOpen: false,
     walkRoute: place ? state.walkRoute : null,
+  })),
+  updateTourismCoord: (contentId, lat, lng) => set((state) => ({
+    allTourism: state.allTourism.map((p) =>
+      p.contentId === contentId ? { ...p, mapy: lat, mapx: lng } : p
+    ),
+    nearbyTourism: state.nearbyTourism.map((p) =>
+      p.contentId === contentId ? { ...p, mapy: lat, mapx: lng } : p
+    ),
+    selectedTourism:
+      state.selectedTourism?.contentId === contentId
+        ? { ...state.selectedTourism, mapy: lat, mapx: lng }
+        : state.selectedTourism,
   })),
   isMapDetailOpen: false,
   setMapDetailOpen: (open) => set({ isMapDetailOpen: open }),

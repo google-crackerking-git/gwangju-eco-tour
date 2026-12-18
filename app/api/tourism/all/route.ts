@@ -6,6 +6,7 @@ import { fetchHistorical518, mergeHistorical518 } from '@/lib/historical518';
 import { fetchPathPlaces, mergePathData } from '@/lib/path';
 import { fetchMarkets, mergeMarkets } from '@/lib/market';
 import { fetchPetTourPlaces, mergePetTourData } from '@/lib/petTour';
+import { applyCoordOverrides } from '@/lib/coord-overrides';
 
 // 광주광역시(반경 20km) 전체 TourAPI 조회:
 // 전남광주통합특별시 행정코드 개편(lDongRegnCd=12)으로 기존 areaCode=5가 누락되는 문제를 해결하기 위해
@@ -74,8 +75,8 @@ export async function GET(request: NextRequest) {
     allPlaces = mergeMarkets(allPlaces, marketItems);
     allPlaces = mergePetTourData(allPlaces, petItems);
 
-    // Filter out items without coordinates
-    allPlaces = allPlaces.filter((p: any) => p.mapx && p.mapy);
+    // Filter out items without coordinates & apply verified coordinate overrides
+    allPlaces = applyCoordOverrides(allPlaces.filter((p: any) => p.mapx && p.mapy));
 
     return NextResponse.json({ success: true, data: allPlaces });
   } catch (error) {

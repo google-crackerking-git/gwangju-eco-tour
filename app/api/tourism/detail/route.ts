@@ -1,9 +1,75 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseStringPromise } from 'xml2js';
+import { haversineMeters } from '@/lib/transit-match';
 
 const rawKey = process.env.TOUR_API_SERVICE_KEY || '';
 const API_KEY = rawKey.includes('%') ? rawKey : encodeURIComponent(rawKey);
 const MOBILE_APP = 'GwangjuEcoTour';
+
+interface VerifiedCoord {
+  lat: number;
+  lng: number;
+}
+
+const geocodeCache = new Map<string, { coord: VerifiedCoord | null; expiresAt: number }>();
+const GEOCODE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+async function verifyAddressCoord(
+  addr1: string,
+  currentLat: number,
+  currentLng: number
+): Promise<VerifiedCoord | null> {
+  const kakaoKey = (process.env.KAKAO_CLIENT_ID || '').trim();
+  const cleanAddr = addr1.trim();
+  if (!kakaoKey || !cleanAddr || !Number.isFinite(currentLat) || !Number.isFinite(currentLng)) {
+    return null;
+  }
+
+  // 도로명/지번 번호가 없는 광역 주소만 있는 경우(예: "광주광역시 동구")는 오보정 방지를 위해 제외
+  if (!/\d/.test(cleanAddr)) return null;
+
+  const queryAddr = cleanAddr.replace(/^전남광주통합특별시/, '광주광역시');
+  const cached = geocodeCache.get(queryAddr);
+  let geocoded: VerifiedCoord | null = null;
+
+  if (cached && cached.expiresAt > Date.now()) {
+    geocoded = cached.coord;
+  } else {
+    try {
+      const res = await fetch(
+        `https://dapi.kakao.com/v2/local/search/address.json?query=${encodeURIComponent(queryAddr)}`,
+        {
+          headers: { Authorization: `KakaoAK ${kakaoKey}` },
+          signal: AbortSignal.timeout(3500),
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const doc = json?.documents?.[0];
+        const lat = parseFloat(String(doc?.y ?? ''));
+        const lng = parseFloat(String(doc?.x ?? ''));
+        if (Number.isFinite(lat) && Number.isFinite(lng) && lat > 34 && lat < 36 && lng > 126 && lng < 128) {
+          geocoded = { lat, lng };
+        }
+      }
+    } catch {
+      geocoded = null;
+    }
+    if (geocodeCache.size >= 500) {
+      const oldest = geocodeCache.keys().next().value;
+      if (oldest) geocodeCache.delete(oldest);
+    }
+    geocodeCache.set(queryAddr, { coord: geocoded, expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS });
+  }
+
+  if (!geocoded) return null;
+  const driftMeters = haversineMeters(currentLat, currentLng, geocoded.lat, geocoded.lng);
+  // TourAPI 원본 좌표가 실제 도로명 주소와 60m~5km 어긋난 경우 자동 보정 좌표 반환
+  if (driftMeters >= 60 && driftMeters <= 5000) {
+    return geocoded;
+  }
+  return null;
+}
 
 function cleanHtmlText(value: unknown): string {
   if (!value) return '';
@@ -295,6 +361,8 @@ export async function GET(request: NextRequest) {
   const contentTypeId = searchParams.get('contentTypeId') || '';
   const title = searchParams.get('title');
   const addr1 = searchParams.get('addr1') || '';
+  const mapy = parseFloat(searchParams.get('mapy') || '');
+  const mapx = parseFloat(searchParams.get('mapx') || '');
 
   if (!contentId || !title) {
     return NextResponse.json({ success: false, error: 'contentId and title required' }, { status: 400 });
@@ -311,20 +379,22 @@ export async function GET(request: NextRequest) {
         barrierFree: [],
         petInfo: null,
         gallery: heritageData.gallery,
+        verifiedCoord: null,
       },
     });
   }
 
   const isCustomId = !/^\d+$/.test(contentId);
 
-  const [common, introRaw, barrierFree, pet, gallery] = isCustomId
-    ? [null, null, [] as BarrierFreeItem[], null, [] as string[]]
+  const [common, introRaw, barrierFree, pet, gallery, verifiedCoord] = isCustomId
+    ? [null, null, [] as BarrierFreeItem[], null, [] as string[], await verifyAddressCoord(addr1, mapy, mapx)]
     : await Promise.all([
         fetchCommon(contentId),
         fetchIntro(contentId, contentTypeId),
         fetchBarrierFreeInfo(contentId),
         fetchPetInfo(contentId),
         fetchGalleryAndImages(contentId, title, addr1),
+        verifyAddressCoord(addr1, mapy, mapx),
       ]);
 
   return NextResponse.json({
@@ -343,6 +413,7 @@ export async function GET(request: NextRequest) {
           }
         : null,
       gallery,
+      verifiedCoord,
     },
   });
 }

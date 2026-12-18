@@ -9,6 +9,7 @@ import { fetchHeritagePlaces, mergeHeritageData } from '@/lib/heritage';
 import { fetchHistorical518, mergeHistorical518 } from '@/lib/historical518';
 import { fetchPathPlaces, mergePathData } from '@/lib/path';
 import { fetchMarkets, mergeMarkets } from '@/lib/market';
+import { applyCoordOverrides } from '@/lib/coord-overrides';
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371e3; // metres
@@ -103,6 +104,7 @@ export async function GET(request: NextRequest) {
     allPlaces = mergePathData(allPlaces, pathItems);
     allPlaces = mergeMarkets(allPlaces, marketItems);
 
+    allPlaces = applyCoordOverrides(allPlaces);
     const centerLat = parseFloat(lat);
     const centerLng = parseFloat(lng);
 
