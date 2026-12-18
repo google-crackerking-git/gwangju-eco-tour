@@ -25,7 +25,7 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   return R * c; // in metres
 }
 
-const TOUR_API_BASE = 'https://apis.data.go.kr/B551011/KorService2/locationBasedList1';
+const TOUR_API_BASE = 'https://apis.data.go.kr/B551011/KorService2/locationBasedList2';
 const CONTENT_TYPES = [12, 14, 39, 32, 38]; // 관광지, 문화시설, 음식점, 숙박, 쇼핑
 
 export async function GET(request: NextRequest) {

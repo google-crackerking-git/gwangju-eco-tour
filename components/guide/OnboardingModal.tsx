@@ -153,7 +153,7 @@ export default function OnboardingModal() {
               <span>다시 보지 않기</span>
             </label>
             <span className="text-[11px] text-gray-400">
-              상단 💡 사용법에서 다시 확인 가능
+              하단 메뉴바 💡 사용법에서 다시 확인 가능
             </span>
           </div>
           <button 

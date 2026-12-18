@@ -34,6 +34,7 @@ export default function TourismInfoCard({
 }: TourismInfoCardProps) {
   const [imageError, setImageError] = useState(false);
   const [detailInfo, setDetailInfo] = useState<any>(null);
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [isManuallyExpanded, setIsManuallyExpanded] = useState(!compact);
   const cardRef = useRef<HTMLDivElement>(null);
   const { allTourism, selectedTourism, setSelectedTourism, selectedStop, walkRoute } = useEcoTourStore();
@@ -48,16 +49,30 @@ export default function TourismInfoCard({
   }, [isSelectedOnMap]);
 
   useEffect(() => {
-    if (!place) return;
-    fetch(`/api/tourism/detail?contentId=${place.contentId}&title=${encodeURIComponent(place.title)}&addr1=${encodeURIComponent(place.addr1 || '')}`)
-      .then(res => res.json())
-      .then(data => {
+    if (!place || !isExpanded || detailInfo) return;
+    const controller = new AbortController();
+    setIsDetailLoading(true);
+    fetch(
+      `/api/tourism/detail?contentId=${encodeURIComponent(place.contentId)}&contentTypeId=${place.contentTypeId}&title=${encodeURIComponent(place.title)}&addr1=${encodeURIComponent(place.addr1 || '')}`,
+      { signal: controller.signal }
+    )
+      .then((res) => res.json())
+      .then((data) => {
         if (data.success) {
           setDetailInfo(data.data);
         }
       })
-      .catch(console.error);
-  }, [place]);
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        console.error(err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsDetailLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [place, isExpanded, detailInfo]);
 
   const categoryColor = CONTENT_TYPE_COLORS[place.contentTypeId];
   const categoryIcon = CONTENT_TYPE_ICONS[place.contentTypeId];
@@ -321,11 +336,67 @@ export default function TourismInfoCard({
         </div>
 
         {/* 연락처/홈페이지 */}
-        {place.tel && (
+        {(place.tel || detailInfo?.intro?.infoCenter || detailInfo?.homepage) && (
           <div className="space-y-1">
-            <a href={`tel:${place.tel}`} className="flex items-center gap-2 text-sm text-gray-600 hover:text-blue-600">
-              📞 {place.tel}
-            </a>
+            {(place.tel || detailInfo?.intro?.infoCenter) && (
+              <a
+                href={`tel:${(place.tel || detailInfo?.intro?.infoCenter).replace(/[^0-9-]/g, '')}`}
+                className="flex items-center gap-2 text-xs sm:text-sm text-gray-600 hover:text-blue-600"
+              >
+                <span>📞</span>
+                <span className="truncate">{place.tel || detailInfo?.intro?.infoCenter}</span>
+              </a>
+            )}
+            {detailInfo?.homepage && (
+              <a
+                href={detailInfo.homepage}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 text-xs sm:text-sm text-blue-700 hover:underline"
+              >
+                <span>🌐</span>
+                <span className="truncate">공식 홈페이지 바로가기</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* TourAPI 이용 안내 (운영시간·휴무일·요금·주차·대표메뉴 등) */}
+        {detailInfo?.intro && (
+          <div className="mt-2 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1.5 text-xs text-slate-700">
+            <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5 mb-1">
+              <span>🕒</span> 이용 안내
+            </h4>
+            {detailInfo.intro.useTime && (
+              <p className="flex items-start gap-2">
+                <span className="font-semibold text-slate-500 shrink-0 w-14">이용시간</span>
+                <span className="whitespace-pre-line leading-snug">{detailInfo.intro.useTime}</span>
+              </p>
+            )}
+            {detailInfo.intro.restDate && (
+              <p className="flex items-start gap-2">
+                <span className="font-semibold text-slate-500 shrink-0 w-14">휴무일</span>
+                <span className="whitespace-pre-line leading-snug">{detailInfo.intro.restDate}</span>
+              </p>
+            )}
+            {detailInfo.intro.useFee && (
+              <p className="flex items-start gap-2">
+                <span className="font-semibold text-slate-500 shrink-0 w-14">이용요금</span>
+                <span className="whitespace-pre-line leading-snug">{detailInfo.intro.useFee}</span>
+              </p>
+            )}
+            {detailInfo.intro.extraLabel && detailInfo.intro.extraValue && (
+              <p className="flex items-start gap-2">
+                <span className="font-semibold text-slate-500 shrink-0 w-14">{detailInfo.intro.extraLabel}</span>
+                <span className="whitespace-pre-line leading-snug">{detailInfo.intro.extraValue}</span>
+              </p>
+            )}
+            {detailInfo.intro.parking && (
+              <p className="flex items-start gap-2">
+                <span className="font-semibold text-slate-500 shrink-0 w-14">주차</span>
+                <span className="whitespace-pre-line leading-snug">{detailInfo.intro.parking}</span>
+              </p>
+            )}
           </div>
         )}
 
@@ -333,7 +404,9 @@ export default function TourismInfoCard({
         <div className="mt-3 pt-3 border-t border-gray-100">
           <h4 className="font-bold text-sm text-gray-800 mb-1.5">상세 정보</h4>
           <p className="text-xs sm:text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">
-            {place.overview || detailInfo?.overview || '상세 정보를 불러오는 중입니다...'}
+            {place.overview ||
+              detailInfo?.overview ||
+              (isDetailLoading ? '상세 정보를 불러오는 중입니다...' : '등록된 상세 설명이 없습니다.')}
           </p>
         </div>
 
