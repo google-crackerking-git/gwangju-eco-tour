@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import RouteList from './RouteList';
 import SubwayStationList from './SubwayStationList';
-import type { TourismContentType, SelectedStop } from '@/types';
+import TourismSearchList from './TourismSearchList';
+import type { TourismContentType, TourismPlace, SelectedStop } from '@/types';
 import { CONTENT_TYPE_COLORS, CONTENT_TYPE_ICONS, CONTENT_TYPE_LABELS } from '@/types';
 
-type TabType = 'bus' | 'subway';
+type TabType = 'bus' | 'subway' | 'tourism';
 
 // Category filter config — order mirrors the store DEFAULT_CATEGORIES
 const CATEGORY_IDS: TourismContentType[] = [12, 14, 39, 32, 38];
@@ -21,7 +22,7 @@ const CATEGORY_ACTIVE_BG: Record<TourismContentType, string> = {
 };
 
 interface TransportPanelProps {
-  onStopSelect: (stop: SelectedStop) => void;
+  onStopSelect: (stop: SelectedStop, initialTourism?: TourismPlace) => void;
   mobileCompact?: boolean;
 }
 
@@ -31,19 +32,21 @@ export default function TransportPanel({ onStopSelect, mobileCompact = false }: 
 
   function handleTabChange(tab: TabType) {
     setActiveTab(tab);
-    setTransportMode(tab);
+    if (tab === 'bus' || tab === 'subway') {
+      setTransportMode(tab);
+    }
   }
 
   return (
     <div className="flex h-full flex-col bg-slate-50/40">
       {/* ── Segmented Pill Tab Switcher ── */}
       <div className={`bg-white border-b border-slate-100 shrink-0 ${mobileCompact ? 'px-2.5 pt-2 pb-1.5' : 'px-3 pt-3 pb-2'}`}>
-        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
           <button
             type="button"
             onClick={() => handleTabChange('bus')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl font-bold transition-all ${
-              mobileCompact ? 'py-1.5 text-xs' : 'py-2 text-sm'
+            className={`flex items-center justify-center gap-1 rounded-xl font-bold transition-all ${
+              mobileCompact ? 'py-1.5 text-[11px]' : 'py-2 text-xs sm:text-sm'
             } ${
               activeTab === 'bus'
                 ? 'bg-white text-blue-900 shadow-sm ring-1 ring-slate-200/70'
@@ -56,8 +59,8 @@ export default function TransportPanel({ onStopSelect, mobileCompact = false }: 
           <button
             type="button"
             onClick={() => handleTabChange('subway')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl font-bold transition-all ${
-              mobileCompact ? 'py-1.5 text-xs' : 'py-2 text-sm'
+            className={`flex items-center justify-center gap-1 rounded-xl font-bold transition-all ${
+              mobileCompact ? 'py-1.5 text-[11px]' : 'py-2 text-xs sm:text-sm'
             } ${
               activeTab === 'subway'
                 ? 'bg-white text-purple-700 shadow-sm ring-1 ring-slate-200/70'
@@ -66,6 +69,20 @@ export default function TransportPanel({ onStopSelect, mobileCompact = false }: 
           >
             <span>🚇</span>
             <span>도시철도</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTabChange('tourism')}
+            className={`flex items-center justify-center gap-1 rounded-xl font-bold transition-all ${
+              mobileCompact ? 'py-1.5 text-[11px]' : 'py-2 text-xs sm:text-sm'
+            } ${
+              activeTab === 'tourism'
+                ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/70'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <span>🔍</span>
+            <span>관광지</span>
           </button>
         </div>
       </div>
@@ -109,9 +126,13 @@ export default function TransportPanel({ onStopSelect, mobileCompact = false }: 
 
       {/* ── Tab content ── */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {activeTab === 'bus'
-          ? <RouteList onStopSelect={onStopSelect} mobileCompact={mobileCompact} />
-          : <SubwayStationList onStopSelect={onStopSelect} />}
+        {activeTab === 'bus' ? (
+          <RouteList onStopSelect={onStopSelect} mobileCompact={mobileCompact} />
+        ) : activeTab === 'subway' ? (
+          <SubwayStationList onStopSelect={onStopSelect} />
+        ) : (
+          <TourismSearchList onStopSelect={onStopSelect} mobileCompact={mobileCompact} />
+        )}
       </div>
 
       {/* ── 하단 팀 정보 및 출처 안내 ── */}

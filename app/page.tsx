@@ -14,7 +14,7 @@ import CharacterEmptyState from '@/components/character/CharacterEmptyState';
 import OnboardingModal from '@/components/guide/OnboardingModal';
 import NoticeModal from '@/components/notice/NoticeModal';
 import AboutModal from '@/components/about/AboutModal';
-import type { SelectedStop } from '@/types';
+import type { SelectedStop, TourismPlace } from '@/types';
 
 // 카카오 지도는 SSR 불가 → 클라이언트에서만 로드
 const EcoTourMap = dynamic(() => import('@/components/map/EcoTourMap'), {
@@ -67,11 +67,11 @@ export default function HomePage() {
       .catch(err => console.error('Failed to fetch all tourism data:', err));
   }, [setAllTourism]);
 
-  // 정류장/역 클릭 시 관광지 조회 (클라이언트 사이드에서 즉시 필터링)
-  const handleStopSelect = useCallback(async (stop: SelectedStop) => {
+  // 정류장/역 클릭 시 관광지 조회 (관광지 검색에서 진입한 경우 initialTourism 자동 선택)
+  const handleStopSelect = useCallback(async (stop: SelectedStop, initialTourism?: TourismPlace) => {
     setSelectedStop(stop);
     setNearbyTourism([]);
-    setSelectedTourism(null);
+    setSelectedTourism(initialTourism ?? null);
     setIsTourismLoading(true);
     setMobileSheetOpen(true);
     setIsMobileDetailTall(false);
@@ -86,6 +86,11 @@ export default function HomePage() {
         })
         .filter(p => p.dist <= radius)
         .sort((a, b) => a.dist - b.dist);
+
+      if (initialTourism && !nearby.some(p => p.contentId === initialTourism.contentId)) {
+        const dist = getDistance(stop.lat, stop.lng, initialTourism.mapy, initialTourism.mapx);
+        nearby.unshift({ ...initialTourism, dist });
+      }
         
       setNearbyTourism(nearby);
     } catch {

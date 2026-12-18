@@ -11,6 +11,7 @@ import { CONTENT_TYPE_ICONS, CONTENT_TYPE_LABELS, CONTENT_TYPE_COLORS } from '@/
 import CharacterEmptyState from '@/components/character/CharacterEmptyState';
 import NoticeModal from '@/components/notice/NoticeModal';
 import AboutModal from '@/components/about/AboutModal';
+import { calculateCumulativeEcoReport, formatCo2Grams } from '@/lib/eco-carbon';
 
 type Tab = 'favorites' | 'visits';
 
@@ -152,6 +153,73 @@ export default function MyPage() {
           </p>
         </div>
       </div>
+
+      {/* 나의 탄소중립 에코 리포트 */}
+      {(() => {
+        const ecoReport = calculateCumulativeEcoReport(visits.length);
+        return (
+          <div className="max-w-2xl mx-auto px-4 pt-4">
+            <div className="rounded-2xl bg-white border border-emerald-200/90 shadow-sm p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">{ecoReport.gradeEmoji}</span>
+                  <div>
+                    <p className="text-[11px] font-bold text-emerald-700">나의 탄소중립 에코 리포트</p>
+                    <h2 className="text-sm sm:text-base font-black text-slate-900">{ecoReport.gradeLabel}</h2>
+                  </div>
+                </div>
+                <span className="rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold px-3 py-1">
+                  방문 {ecoReport.visitCount}회
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-xl bg-emerald-50/80 border border-emerald-100 p-2.5">
+                  <p className="text-[10px] font-semibold text-emerald-700">누적 CO₂ 절감</p>
+                  <p className="text-sm sm:text-base font-black text-emerald-900 mt-0.5">
+                    {formatCo2Grams(ecoReport.totalCo2SavedGrams)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-teal-50/80 border border-teal-100 p-2.5">
+                  <p className="text-[10px] font-semibold text-teal-700">소나무 흡수 효과</p>
+                  <p className="text-sm sm:text-base font-black text-teal-900 mt-0.5">
+                    {ecoReport.pineTreeDays}일치
+                  </p>
+                </div>
+                <div className="rounded-xl bg-blue-50/80 border border-blue-100 p-2.5">
+                  <p className="text-[10px] font-semibold text-blue-700">연간 식재 환산</p>
+                  <p className="text-sm sm:text-base font-black text-blue-900 mt-0.5">
+                    {ecoReport.pineTreesYear}그루
+                  </p>
+                </div>
+              </div>
+
+              {ecoReport.nextGradeLabel ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-slate-600">
+                    <span>다음 등급: <strong>{ecoReport.nextGradeLabel}</strong></span>
+                    <span className="font-bold text-emerald-700">{ecoReport.nextGradeRemaining}곳 남음</span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+                      style={{ width: `${ecoReport.progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs font-bold text-emerald-700 text-center">
+                  🎉 최고 등급 달성! 광주 탄소중립 여행의 모범이 되고 계십니다.
+                </p>
+              )}
+
+              <p className="text-[10px] text-slate-400 leading-relaxed">
+                ※ 환경부·한국교통안전공단 평균 배출계수 기준 (승용차 142g/km 대비 대중교통+도보 이용 추정치, 30년생 소나무 1그루 연간 6.6kg 흡수)
+              </p>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 탭 */}
       <div className="flex border-b border-gray-200 bg-white sticky top-0 z-10">

@@ -6,6 +6,7 @@ import FavoriteButton from '@/components/my/FavoriteButton';
 import VisitButton from '@/components/my/VisitButton';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import { getPetPolicy } from '@/lib/petPolicy';
+import { calculateWalkEcoStats, formatCo2Grams } from '@/lib/eco-carbon';
 
 interface TourismInfoCardProps {
   place: TourismPlace;
@@ -334,6 +335,27 @@ export default function TourismInfoCard({
             </div>
           )}
         </div>
+
+        {/* 탄소중립 에코 이동 효과 */}
+        {(() => {
+          const walkMeters = isSelectedOnMap && walkRoute ? walkRoute.distance : Math.round(place.dist || 0);
+          const eco = calculateWalkEcoStats(walkMeters, selectedStop?.type ?? 'bus');
+          return (
+            <div className="rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50/70 border border-emerald-200/80 p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold text-emerald-900 flex items-center gap-1">
+                  <span>🌱</span> 대중교통 + 도보 에코 절감 효과
+                </p>
+                <p className="text-[11px] text-emerald-800/90 mt-0.5 leading-snug">
+                  자가용 대비 <strong>CO₂ {formatCo2Grams(eco.tripCo2SavedGrams)} 절감</strong> · 도보 약 <strong>{eco.caloriesKcal}kcal</strong> 소모
+                </p>
+              </div>
+              <span className="shrink-0 rounded-lg bg-white/90 border border-emerald-200 px-2 py-1 text-[10px] font-bold text-emerald-800 whitespace-nowrap">
+                🌲 소나무 {eco.pineTreeDays}일치
+              </span>
+            </div>
+          );
+        })()}
 
         {/* 연락처/홈페이지 */}
         {(place.tel || detailInfo?.intro?.infoCenter || detailInfo?.homepage) && (

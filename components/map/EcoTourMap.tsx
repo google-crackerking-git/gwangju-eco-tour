@@ -8,6 +8,7 @@ import BusStopMarker from './BusStopMarker';
 import SubwayStationMarker from './SubwayStationMarker';
 import TourismMarker from './TourismMarker';
 import CharacterLoader from '@/components/character/CharacterLoader';
+import { calculateWalkEcoStats, formatCo2Grams } from '@/lib/eco-carbon';
 import type { BusStationSummary, SelectedStop, WalkRouteData } from '@/types';
 
 // 거리 계산 함수 (Haversine)
@@ -607,16 +608,22 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
                   : 'bg-sky-500'
             }`}
           />
-          {selectedStop && selectedTourism && walkRoute && !isWalkLoading ? (
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="shrink-0 font-extrabold text-emerald-700 whitespace-nowrap">
-                🚶 {Math.max(1, Math.round(walkRoute.duration / 60))}분 ({walkRoute.distance}m{walkRoute.isFallback ? '·직선' : ''})
-              </span>
-              <span className="truncate text-slate-600 text-[11px] sm:text-xs">
-                {selectedStop.name} → {selectedTourism.title}
-              </span>
-            </div>
-          ) : (
+          {selectedStop && selectedTourism && walkRoute && !isWalkLoading ? (() => {
+            const eco = calculateWalkEcoStats(walkRoute.distance, selectedStop.type);
+            return (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="shrink-0 font-extrabold text-emerald-700 whitespace-nowrap">
+                  🚶 {Math.max(1, Math.round(walkRoute.duration / 60))}분 ({walkRoute.distance}m{walkRoute.isFallback ? '·직선' : ''})
+                </span>
+                <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800 whitespace-nowrap">
+                  🌱 CO₂ -{formatCo2Grams(eco.tripCo2SavedGrams)}
+                </span>
+                <span className="truncate text-slate-600 text-[11px] sm:text-xs">
+                  {selectedStop.name} → {selectedTourism.title}
+                </span>
+              </div>
+            );
+          })() : (
             <span className="truncate">{statusLabel}</span>
           )}
           {selectedStop && selectedTourism && (
