@@ -14,6 +14,7 @@ import CharacterEmptyState from '@/components/character/CharacterEmptyState';
 import OnboardingModal from '@/components/guide/OnboardingModal';
 import NoticeModal from '@/components/notice/NoticeModal';
 import AboutModal from '@/components/about/AboutModal';
+import { haversineMeters, isPlaceServedByStop } from '@/lib/transit-match';
 import type { SelectedStop, TourismPlace } from '@/types';
 
 // 카카오 지도는 SSR 불가 → 클라이언트에서만 로드
@@ -193,18 +194,16 @@ export default function HomePage() {
     setDetailSheetHeightPx(null);
 
     try {
-      const radius = stop.type === 'subway' ? 500 : 300;
-      
       const nearby = allTourism
         .map(p => {
-          const dist = getDistance(stop.lat, stop.lng, p.mapy, p.mapx);
+          const dist = haversineMeters(stop.lat, stop.lng, p.mapy, p.mapx);
           return { ...p, dist };
         })
-        .filter(p => p.dist <= radius)
+        .filter(p => isPlaceServedByStop(stop, p, p.dist))
         .sort((a, b) => a.dist - b.dist);
 
       if (initialTourism && !nearby.some(p => p.contentId === initialTourism.contentId)) {
-        const dist = getDistance(stop.lat, stop.lng, initialTourism.mapy, initialTourism.mapx);
+        const dist = haversineMeters(stop.lat, stop.lng, initialTourism.mapy, initialTourism.mapx);
         nearby.unshift({ ...initialTourism, dist });
       }
         

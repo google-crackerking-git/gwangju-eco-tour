@@ -9,6 +9,7 @@ import SubwayStationMarker from './SubwayStationMarker';
 import TourismMarker from './TourismMarker';
 import CharacterLoader from '@/components/character/CharacterLoader';
 import { calculateWalkEcoStats, formatCo2Grams } from '@/lib/eco-carbon';
+import { isPlaceServedByStop } from '@/lib/transit-match';
 import type { BusStationSummary, SelectedStop, WalkRouteData } from '@/types';
 
 // 거리 계산 함수 (Haversine)
@@ -402,16 +403,11 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     [allTourism, activeCategories]
   );
 
-  const hasTourismWithinRadius = useCallback(
-    (lat: number, lng: number, radiusMeters: number) => {
-      const latDelta = radiusMeters / 111000;
-      const lngDelta = radiusMeters / 88000;
+  const hasTourismForStop = useCallback(
+    (type: 'bus' | 'subway', name: string, lat: number, lng: number) => {
+      const stopRef = { type, name, lat, lng };
       for (const place of activeTourism) {
-        if (
-          Math.abs(lat - place.mapy) <= latDelta &&
-          Math.abs(lng - place.mapx) <= lngDelta &&
-          getDistance(lat, lng, place.mapy, place.mapx) <= radiusMeters
-        ) {
+        if (isPlaceServedByStop(stopRef, place)) {
           return true;
         }
       }
@@ -455,7 +451,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
     const withTour: BusStationSummary[] = [];
     const withoutTour: BusStationSummary[] = [];
     for (const s of inBounds) {
-      if (hasTourismWithinRadius(s.lat, s.lng, 300)) {
+      if (hasTourismForStop('bus', s.nodeName, s.lat, s.lng)) {
         withTour.push(s);
       } else {
         withoutTour.push(s);
@@ -479,7 +475,7 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
       }
     }
     return result;
-  }, [transportMode, mapViewport, allBusStations, visibleRouteStopIds, selectedStop, hasTourismWithinRadius]);
+  }, [transportMode, mapViewport, allBusStations, visibleRouteStopIds, selectedStop, hasTourismForStop]);
 
   // 버스 노선 선택 시 전체 정류장이 상단 HUD/모바일 하단 시트에 가려지지 않도록 여백을 두고 bounds 설정
   useEffect(() => {
@@ -506,22 +502,22 @@ export default function EcoTourMap({ onStopSelect }: EcoTourMapProps) {
   const stopsWithTourism = useMemo(() => {
     const set = new Set<string>();
     visibleStops.forEach((stop) => {
-      if (hasTourismWithinRadius(stop.lat, stop.lng, 300)) {
+      if (hasTourismForStop('bus', stop.nodeName, stop.lat, stop.lng)) {
         set.add(stop.nodeId);
       }
     });
     viewportBackgroundStops.forEach((stop) => {
-      if (hasTourismWithinRadius(stop.lat, stop.lng, 300)) {
+      if (hasTourismForStop('bus', stop.nodeName, stop.lat, stop.lng)) {
         set.add(stop.nodeId);
       }
     });
     subwayStations.forEach((station) => {
-      if (hasTourismWithinRadius(station.lat, station.lng, 500)) {
+      if (hasTourismForStop('subway', `${station.stationName}역`, station.lat, station.lng)) {
         set.add(String(station.stationId));
       }
     });
     return set;
-  }, [visibleStops, viewportBackgroundStops, subwayStations, hasTourismWithinRadius]);
+  }, [visibleStops, viewportBackgroundStops, subwayStations, hasTourismForStop]);
 
   // 정류장/역과 관광지가 모두 선택되면 OpenRouteService 도보 경로 조회 (클라이언트 캐시)
   useEffect(() => {
