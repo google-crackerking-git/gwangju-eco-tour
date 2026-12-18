@@ -63,33 +63,26 @@ function SubwayStationMarker({ station, isSelected, mapLevel = 5, onSelect }: Su
         }}
       />
       {isSelected && !selectedTourism && (
-        <CustomOverlayMap position={{ lat: station.lat, lng: station.lng }} yAnchor={1.35} zIndex={30} clickable={true}>
-          <div 
-            className="bg-white rounded-xl shadow-xl overflow-hidden flex flex-col border border-purple-200" 
-            style={{ width: '250px' }}
-            onWheel={(e) => e.stopPropagation()}
-            onTouchMove={(e) => e.stopPropagation()}
-          >
-            <div className="bg-purple-600 px-3 py-2 text-white font-bold flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <span>🚇 {station.stationName}역</span>
-                <span className="text-xs opacity-80">1호선</span>
-              </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedStop(null);
-                  setNearbyTourism([]);
-                }}
-                className="w-6 h-6 flex items-center justify-center rounded-full bg-black/20 text-white hover:bg-black/40 transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="p-3 text-sm text-gray-700 text-center">
-              <p className="font-medium text-gray-800 mb-1">지하철역 주변 관광지</p>
-              <p className="text-xs text-gray-500">목록에서 관광지를 선택해주세요</p>
-            </div>
+        <CustomOverlayMap position={{ lat: station.lat, lng: station.lng }} yAnchor={1.85} zIndex={25}>
+          <div className="bg-white border-2 border-purple-700 text-purple-900 pl-2.5 pr-1.5 py-1 rounded-full text-xs font-bold shadow-lg whitespace-nowrap flex items-center gap-1.5">
+            <span className="px-1.5 py-0.5 rounded-full bg-purple-700 text-white text-[10px] font-extrabold leading-none">
+              {station.lineNumber}호선
+            </span>
+            <span>
+              {station.stationName.endsWith('역') ? station.stationName : `${station.stationName}역`}
+            </span>
+            <button
+              type="button"
+              aria-label="선택된 역 닫기"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedStop(null);
+                setNearbyTourism([]);
+              }}
+              className="w-4.5 h-4.5 flex items-center justify-center rounded-full bg-purple-100 text-purple-800 hover:bg-purple-200 transition-colors text-[10px] shrink-0"
+            >
+              ✕
+            </button>
           </div>
         </CustomOverlayMap>
       )}
