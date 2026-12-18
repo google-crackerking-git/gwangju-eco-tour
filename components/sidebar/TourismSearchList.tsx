@@ -29,6 +29,7 @@ function formatEventDate(ymd: string): string {
 interface TourismSearchListProps {
   onStopSelect: (stop: SelectedStop, initialTourism?: TourismPlace) => void;
   mobileCompact?: boolean;
+  onRequestExpand?: () => void;
 }
 
 const QUICK_KEYWORDS = [
@@ -62,6 +63,7 @@ interface NearestTransitInfo {
 export default function TourismSearchList({
   onStopSelect,
   mobileCompact = false,
+  onRequestExpand,
 }: TourismSearchListProps) {
   const {
     allTourism,
@@ -240,12 +242,12 @@ export default function TourismSearchList({
   return (
     <div className="flex flex-col h-full">
       {/* 서브 탭 스위처 (장소 검색 / 에코 코스 / 축제·행사) */}
-      <div className={`bg-white border-b border-slate-100 sticky top-0 z-10 ${mobileCompact ? 'px-2.5 pt-2 pb-2' : 'px-3 pt-2.5 pb-2.5'}`}>
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-0.5 mb-2">
+      <div className={`bg-white border-b border-slate-100 sticky top-0 z-10 ${mobileCompact ? 'px-2.5 pt-1.5 pb-1.5' : 'px-3 pt-2.5 pb-2.5'}`}>
+        <div className={`grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-0.5 ${subTab === 'search' ? 'mb-1.5' : ''}`}>
           <button
             type="button"
             onClick={() => setSubTab('search')}
-            className={`rounded-lg py-1.5 text-[11px] font-bold transition-all ${
+            className={`rounded-lg py-1 text-[11px] font-bold transition-all ${
               subTab === 'search'
                 ? 'bg-white text-emerald-800 shadow-2xs'
                 : 'text-slate-500 hover:text-slate-800'
@@ -256,7 +258,7 @@ export default function TourismSearchList({
           <button
             type="button"
             onClick={() => setSubTab('courses')}
-            className={`rounded-lg py-1.5 text-[11px] font-bold transition-all ${
+            className={`rounded-lg py-1 text-[11px] font-bold transition-all ${
               subTab === 'courses'
                 ? 'bg-white text-emerald-800 shadow-2xs'
                 : 'text-slate-500 hover:text-slate-800'
@@ -267,7 +269,7 @@ export default function TourismSearchList({
           <button
             type="button"
             onClick={() => setSubTab('festivals')}
-            className={`rounded-lg py-1.5 text-[11px] font-bold transition-all ${
+            className={`rounded-lg py-1 text-[11px] font-bold transition-all ${
               subTab === 'festivals'
                 ? 'bg-white text-purple-700 shadow-2xs'
                 : 'text-slate-500 hover:text-slate-800'
@@ -280,16 +282,21 @@ export default function TourismSearchList({
         {subTab === 'search' && (
           <>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">
                 🔍
               </span>
               <input
                 type="text"
                 value={query}
+                onFocus={() => {
+                  if (mobileCompact) onRequestExpand?.();
+                }}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="관광지·식당·주소 검색 (예: 문화전당, 양림동)"
                 aria-label="관광지 이름으로 검색"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-8 py-2 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-100 transition-all"
+                className={`w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-8 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-100 transition-all ${
+                  mobileCompact ? 'py-1.5' : 'py-2'
+                }`}
               />
               {query && (
                 <button
@@ -303,14 +310,14 @@ export default function TourismSearchList({
               )}
             </div>
 
-            {/* 추천 키워드 칩 */}
-            <div className="mt-2 flex flex-wrap gap-1">
+            {/* 추천 키워드 칩 (모바일에서는 가로 1줄 스크롤로 압축해 목록 공간 확보) */}
+            <div className={`mt-1.5 flex gap-1 ${mobileCompact ? 'flex-nowrap overflow-x-auto pb-0.5' : 'flex-wrap'}`}>
               {QUICK_KEYWORDS.map((kw) => (
                 <button
                   key={kw}
                   type="button"
                   onClick={() => setQuery(kw)}
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors border ${
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors border whitespace-nowrap ${
                     query === kw
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-emerald-50/70 text-emerald-800 border-emerald-200/80 hover:bg-emerald-100'

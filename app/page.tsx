@@ -36,6 +36,7 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
 
 export default function HomePage() {
   const [isMobileTransportCollapsed, setIsMobileTransportCollapsed] = useState(false);
+  const [isMobileTransportTall, setIsMobileTransportTall] = useState(false);
   const [isMobileDetailTall, setIsMobileDetailTall] = useState(false);
   const {
     selectedStop,
@@ -282,7 +283,7 @@ export default function HomePage() {
                 isMobileSheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-56px)]'
               }`}
               style={{
-                maxHeight: isMobileDetailTall ? '60dvh' : '40dvh',
+                maxHeight: isMobileDetailTall ? '68dvh' : '40dvh',
               }}
             >
             {/* 핸들 바 */}
@@ -338,7 +339,7 @@ export default function HomePage() {
             <div
               className="overflow-y-auto px-3 pb-5 bg-gray-50/40"
               style={{
-                maxHeight: `calc(${isMobileDetailTall ? '60dvh' : '40dvh'} - 56px)`,
+                maxHeight: `calc(${isMobileDetailTall ? '68dvh' : '40dvh'} - 56px)`,
               }}
             >
               {selectedStop.type === 'bus' && (
@@ -384,35 +385,67 @@ export default function HomePage() {
           </div>
         )}
 
-          {/* 모바일 하단 교통 패널 (접기/펼치기 가능 — 하단 메뉴바 바로 위에서 동작) */}
+          {/* 모바일 하단 교통·관광 탐색 패널 (접기 / 기본 40dvh / 크게 68dvh 지원) */}
           {!selectedStop && (
             <div
               id="mobile-transport-sheet"
               className="absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_35px_rgba(15,23,42,0.16)] border-t border-slate-200/80 z-40 flex flex-col transition-all duration-300"
               style={{
-                height: isMobileTransportCollapsed ? '48px' : '40dvh',
+                height: isMobileTransportCollapsed
+                  ? '48px'
+                  : isMobileTransportTall
+                    ? '68dvh'
+                    : '40dvh',
               }}
             >
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setIsMobileTransportCollapsed(!isMobileTransportCollapsed)}
-                className="w-full pt-2 pb-2 px-4 flex flex-col items-center border-b border-slate-100 shrink-0 bg-white rounded-t-3xl"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setIsMobileTransportCollapsed(!isMobileTransportCollapsed);
+                  }
+                }}
+                className="w-full pt-1.5 pb-1.5 px-3.5 flex flex-col items-center border-b border-slate-100 shrink-0 bg-white rounded-t-3xl cursor-pointer select-none"
               >
-                <span className="w-9 h-1 rounded-full bg-slate-300 mb-1.5" />
+                <span className="w-9 h-1 rounded-full bg-slate-300 mb-1" />
                 <div className="w-full flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
                     <span>🚌</span>
                     {selectedBusRoute
                       ? `${selectedBusRoute.routeNo}번 노선 선택됨`
-                      : '버스 노선 · 지하철역 선택'}
+                      : '버스 · 지하철 · 관광지 탐색'}
                   </span>
-                  <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-0.5 rounded-full shrink-0">
-                    {isMobileTransportCollapsed ? '열기 ▲' : '지도 크게 ▼'}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {!isMobileTransportCollapsed && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsMobileTransportTall((prev) => !prev);
+                        }}
+                        className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full hover:bg-emerald-100 transition-colors"
+                      >
+                        {isMobileTransportTall ? '기본 ▼' : '크게 ▲'}
+                      </button>
+                    )}
+                    <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full">
+                      {isMobileTransportCollapsed ? '열기 ▲' : '접기 ▼'}
+                    </span>
+                  </div>
                 </div>
-              </button>
+              </div>
               <div className={`flex-1 overflow-hidden ${isMobileTransportCollapsed ? 'hidden' : 'block'}`}>
-                <TransportPanel onStopSelect={handleStopSelect} mobileCompact />
+                <TransportPanel
+                  onStopSelect={handleStopSelect}
+                  mobileCompact
+                  onRequestExpand={() => {
+                    setIsMobileTransportCollapsed(false);
+                    setIsMobileTransportTall(true);
+                  }}
+                />
               </div>
             </div>
           )}

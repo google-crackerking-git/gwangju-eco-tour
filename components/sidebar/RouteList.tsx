@@ -9,6 +9,7 @@ import type { BusRoute, BusStationSummary, BusStop, SelectedStop } from '@/types
 interface RouteListProps {
   onStopSelect: (stop: SelectedStop) => void;
   mobileCompact?: boolean;
+  onRequestExpand?: () => void;
 }
 
 type SearchMode = 'route' | 'stop';
@@ -16,7 +17,11 @@ type SearchMode = 'route' | 'stop';
 const DEFAULT_LINE_STYLE = DEFAULT_BUS_LINE_STYLE;
 const MAX_STOP_RESULTS = 60;
 
-export default function RouteList({ onStopSelect, mobileCompact = false }: RouteListProps) {
+export default function RouteList({
+  onStopSelect,
+  mobileCompact = false,
+  onRequestExpand,
+}: RouteListProps) {
   const {
     busRoutes,
     setBusRoutes,
@@ -236,6 +241,9 @@ export default function RouteList({ onStopSelect, mobileCompact = false }: Route
           <input
             type="text"
             value={searchQuery}
+            onFocus={() => {
+              if (mobileCompact) onRequestExpand?.();
+            }}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               searchMode === 'route'
