@@ -43,6 +43,32 @@ const QUICK_KEYWORDS = [
 
 const MAX_RESULTS = 40;
 
+// 대형 공원·유원지·박물관 등 부지가 넓어 직선거리만으로는 뒷문/담장 너머 정류장이 잡힐 수 있는 곳의 공식 진입 정류장 키워드
+const PREFERRED_STOP_KEYWORDS: Array<{ placePattern: RegExp; stopKeyword: string }> = [
+  { placePattern: /패밀리랜드|우치공원/, stopKeyword: '우치공원' },
+  { placePattern: /증심사/, stopKeyword: '증심사' },
+  { placePattern: /국립광주박물관/, stopKeyword: '국립광주박물관' },
+  { placePattern: /광주시립미술관|중외공원/, stopKeyword: '문화예술회관' },
+  { placePattern: /국립아시아문화전당|5[·.]?18\s*민주광장/, stopKeyword: '문화전당' },
+  { placePattern: /송정역시장/, stopKeyword: '광주송정역' },
+];
+
+function extractMatchTokens(place: TourismPlace): string[] {
+  const tokens: string[] = [];
+  for (const rule of PREFERRED_STOP_KEYWORDS) {
+    if (rule.placePattern.test(place.title) || rule.placePattern.test(place.addr1 || '')) {
+      tokens.push(rule.stopKeyword);
+    }
+  }
+  const titleWords = place.title
+    .replace(/\[[^\]]*\]/g, ' ')
+    .split(/[\s·\-()]+/)
+    .map((w) => w.replace(/^(광주|국립|시립)/, '').trim())
+    .filter((w) => w.length >= 2);
+  tokens.push(...titleWords);
+  return Array.from(new Set(tokens));
+}
+
 function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371e3;
   const p1 = (lat1 * Math.PI) / 180;
@@ -151,22 +177,38 @@ export default function TourismSearchList({
   }, [allTourism, activeCategories, query]);
 
   const findNearestTransit = (place: TourismPlace): NearestTransitInfo | null => {
-    let bestBus: NearestTransitInfo | null = null;
+    const matchTokens = extractMatchTokens(place);
+    const busCandidates: NearestTransitInfo[] = [];
+
     for (const s of allBusStations) {
       if (Math.abs(place.mapy - s.lat) > 0.03 || Math.abs(place.mapx - s.lng) > 0.03) continue;
       const d = haversineMeters(place.mapy, place.mapx, s.lat, s.lng);
-      if (!bestBus || d < bestBus.distMeters) {
-        bestBus = {
-          stop: {
-            type: 'bus',
-            id: s.nodeId,
-            name: s.nodeName,
-            arsId: s.arsId,
-            lat: s.lat,
-            lng: s.lng,
-          },
-          distMeters: d,
-        };
+      busCandidates.push({
+        stop: {
+          type: 'bus',
+          id: s.nodeId,
+          name: s.nodeName,
+          arsId: s.arsId,
+          lat: s.lat,
+          lng: s.lng,
+        },
+        distMeters: d,
+      });
+    }
+
+    busCandidates.sort((a, b) => a.distMeters - b.distMeters);
+    let bestBus: NearestTransitInfo | null = busCandidates[0] ?? null;
+
+    // 최단 직선 정류장 대비 250m 이내에 관광지명/공식 진입 정류장명이 일치하는 정류장이 있으면 우선 선택
+    if (bestBus && matchTokens.length > 0) {
+      const preferred = busCandidates.find(
+        (c) =>
+          c.distMeters <= bestBus!.distMeters + 250 &&
+          Boolean(c.stop.arsId) &&
+          matchTokens.some((tok) => c.stop.name.includes(tok))
+      );
+      if (preferred) {
+        bestBus = preferred;
       }
     }
 
