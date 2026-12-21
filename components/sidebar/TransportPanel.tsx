@@ -4,11 +4,10 @@ import { useState } from 'react';
 import { useEcoTourStore } from '@/store/ecoTourStore';
 import RouteList from './RouteList';
 import SubwayStationList from './SubwayStationList';
-import TourismSearchList from './TourismSearchList';
 import type { TourismContentType, TourismPlace, SelectedStop } from '@/types';
 import { CONTENT_TYPE_COLORS, CONTENT_TYPE_ICONS, CONTENT_TYPE_LABELS } from '@/types';
 
-type TabType = 'bus' | 'subway' | 'tourism';
+type TabType = 'bus' | 'subway';
 
 // Category filter config — order mirrors the store DEFAULT_CATEGORIES
 const CATEGORY_IDS: TourismContentType[] = [12, 14, 39, 32, 38];
@@ -37,21 +36,19 @@ export default function TransportPanel({
 
   function handleTabChange(tab: TabType) {
     setActiveTab(tab);
-    if (tab === 'bus' || tab === 'subway') {
-      setTransportMode(tab);
-    }
+    setTransportMode(tab);
   }
 
   return (
     <div className="flex h-full flex-col bg-slate-50/40">
       {/* ── Segmented Pill Tab Switcher ── */}
       <div className={`bg-white border-b border-slate-100 shrink-0 ${mobileCompact ? 'px-2.5 pt-1.5 pb-1' : 'px-3 pt-3 pb-2'}`}>
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
           <button
             type="button"
             onClick={() => handleTabChange('bus')}
-            className={`flex items-center justify-center gap-1 rounded-xl font-bold transition-all ${
-              mobileCompact ? 'py-1.5 text-[11px]' : 'py-2 text-xs sm:text-sm'
+            className={`flex items-center justify-center gap-1.5 rounded-xl font-bold transition-all ${
+              mobileCompact ? 'py-1.5 text-xs' : 'py-2 text-sm'
             } ${
               activeTab === 'bus'
                 ? 'bg-white text-blue-900 shadow-sm ring-1 ring-slate-200/70'
@@ -64,8 +61,8 @@ export default function TransportPanel({
           <button
             type="button"
             onClick={() => handleTabChange('subway')}
-            className={`flex items-center justify-center gap-1 rounded-xl font-bold transition-all ${
-              mobileCompact ? 'py-1.5 text-[11px]' : 'py-2 text-xs sm:text-sm'
+            className={`flex items-center justify-center gap-1.5 rounded-xl font-bold transition-all ${
+              mobileCompact ? 'py-1.5 text-xs' : 'py-2 text-sm'
             } ${
               activeTab === 'subway'
                 ? 'bg-white text-purple-700 shadow-sm ring-1 ring-slate-200/70'
@@ -74,20 +71,6 @@ export default function TransportPanel({
           >
             <span>🚇</span>
             <span>도시철도</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('tourism')}
-            className={`flex items-center justify-center gap-1 rounded-xl font-bold transition-all ${
-              mobileCompact ? 'py-1.5 text-[11px]' : 'py-2 text-xs sm:text-sm'
-            } ${
-              activeTab === 'tourism'
-                ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/70'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <span>🔍</span>
-            <span>관광지</span>
           </button>
         </div>
       </div>
@@ -137,14 +120,8 @@ export default function TransportPanel({
             mobileCompact={mobileCompact}
             onRequestExpand={onRequestExpand}
           />
-        ) : activeTab === 'subway' ? (
-          <SubwayStationList onStopSelect={onStopSelect} />
         ) : (
-          <TourismSearchList
-            onStopSelect={onStopSelect}
-            mobileCompact={mobileCompact}
-            onRequestExpand={onRequestExpand}
-          />
+          <SubwayStationList onStopSelect={onStopSelect} />
         )}
       </div>
     </div>

@@ -84,6 +84,18 @@ export default function BottomMenuBar() {
       ),
     },
     {
+      id: 'tourism',
+      label: '관광지',
+      mobileLabel: '관광지',
+      onClick: () => window.dispatchEvent(new Event('openTourismExplore')),
+      icon: (
+        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      ),
+    },
+    {
       id: 'tutorial',
       label: '사용법',
       mobileLabel: '사용법',
@@ -97,7 +109,7 @@ export default function BottomMenuBar() {
     {
       id: 'notice',
       label: '공지사항',
-      mobileLabel: '공지사항',
+      mobileLabel: '공지',
       onClick: () => window.dispatchEvent(new Event('openNotice')),
       badge: hasActiveNotice,
       icon: (
@@ -109,7 +121,7 @@ export default function BottomMenuBar() {
     {
       id: 'about',
       label: '서비스 소개',
-      mobileLabel: '서비스소개',
+      mobileLabel: '소개',
       onClick: () => window.dispatchEvent(new Event('openAbout')),
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -120,7 +132,7 @@ export default function BottomMenuBar() {
     {
       id: 'minigame',
       label: '미니게임',
-      mobileLabel: '미니게임',
+      mobileLabel: '게임',
       href: '/minigame.html',
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -149,7 +161,7 @@ export default function BottomMenuBar() {
       }}
     >
       {/* grid-flow-col auto-cols-fr 로 모든 메뉴 버튼의 가로·세로 크기를 완전히 동일하게 맞춤 */}
-      <div className="mx-auto grid w-full max-w-6xl grid-flow-col auto-cols-fr items-center gap-1.5 sm:gap-2.5 px-2 sm:px-4 py-1.5 sm:py-2">
+      <div className="mx-auto grid w-full max-w-6xl grid-flow-col auto-cols-fr items-center gap-1 sm:gap-2 px-1.5 sm:px-4 py-1.5 sm:py-2">
         {menuItems.map((item) => {
           const inner = (
             <>

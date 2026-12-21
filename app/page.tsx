@@ -14,6 +14,7 @@ import CharacterEmptyState from '@/components/character/CharacterEmptyState';
 import OnboardingModal from '@/components/guide/OnboardingModal';
 import NoticeModal from '@/components/notice/NoticeModal';
 import AboutModal from '@/components/about/AboutModal';
+import TourismExploreModal from '@/components/tourism/TourismExploreModal';
 import VisitorCounter from '@/components/analytics/VisitorCounter';
 import { haversineMeters, isPlaceServedByStop } from '@/lib/transit-match';
 import type { SelectedStop, TourismPlace } from '@/types';
@@ -225,6 +226,7 @@ export default function HomePage() {
       <OnboardingModal />
       <NoticeModal />
       <AboutModal />
+      <TourismExploreModal onStopSelect={handleStopSelect} />
       {/* ─── 모바일 전용 슬림 상단 브랜드 바 (데스크톱에서는 좌측 사이드바에 통합) ── */}
       <header
         className="md:hidden flex items-center justify-between px-3.5 py-2 shadow-md border-b border-white/15 z-40 shrink-0"
@@ -551,7 +553,7 @@ export default function HomePage() {
                     <span>🚌</span>
                     {selectedBusRoute
                       ? `${selectedBusRoute.routeNo}번 노선 선택됨`
-                      : '버스 · 지하철 · 관광지 탐색'}
+                      : '버스 노선 · 지하철역 탐색'}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {!isMobileTransportCollapsed && (
