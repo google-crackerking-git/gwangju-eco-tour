@@ -14,7 +14,6 @@ import CharacterEmptyState from '@/components/character/CharacterEmptyState';
 import OnboardingModal from '@/components/guide/OnboardingModal';
 import NoticeModal from '@/components/notice/NoticeModal';
 import AboutModal from '@/components/about/AboutModal';
-import ExitConfirmModal from '@/components/navigation/ExitConfirmModal';
 import VisitorCounter from '@/components/analytics/VisitorCounter';
 import { haversineMeters, isPlaceServedByStop } from '@/lib/transit-match';
 import type { SelectedStop, TourismPlace } from '@/types';
@@ -226,7 +225,6 @@ export default function HomePage() {
       <OnboardingModal />
       <NoticeModal />
       <AboutModal />
-      <ExitConfirmModal />
       {/* ─── 모바일 전용 슬림 상단 브랜드 바 (데스크톱에서는 좌측 사이드바에 통합) ── */}
       <header
         className="md:hidden flex items-center justify-between px-3.5 py-2 shadow-md border-b border-white/15 z-40 shrink-0"
