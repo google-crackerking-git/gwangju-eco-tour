@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 export default function AboutModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -253,7 +254,14 @@ export default function AboutModal() {
         </div>
 
         {/* 모달 푸터 */}
-        <div className="p-4 bg-white border-t border-gray-100 shrink-0">
+        <div className="p-4 bg-white border-t border-gray-100 shrink-0 space-y-2">
+          <Link
+            href="/privacy"
+            onClick={() => setIsOpen(false)}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2.5 transition-colors"
+          >
+            <span>🔒</span> 개인정보 처리방침 보기
+          </Link>
           <button
             onClick={() => setIsOpen(false)}
             className="w-full text-white font-bold text-base py-3.5 rounded-2xl hover:opacity-95 active:scale-[0.99] transition-all shadow-md"

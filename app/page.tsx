@@ -15,6 +15,7 @@ import OnboardingModal from '@/components/guide/OnboardingModal';
 import NoticeModal from '@/components/notice/NoticeModal';
 import AboutModal from '@/components/about/AboutModal';
 import ExitConfirmModal from '@/components/navigation/ExitConfirmModal';
+import VisitorCounter from '@/components/analytics/VisitorCounter';
 import { haversineMeters, isPlaceServedByStop } from '@/lib/transit-match';
 import type { SelectedStop, TourismPlace } from '@/types';
 
@@ -260,6 +261,7 @@ export default function HomePage() {
             </p>
           </div>
         </button>
+        <VisitorCounter variant="mobile" />
       </header>
 
       {/* ─── 상단 메인 영역 (사이드바 + 지도 맵 — 하단 메뉴바 위에서 표시) ──────── */}
@@ -300,6 +302,7 @@ export default function HomePage() {
                 </p>
               </div>
             </button>
+            <VisitorCounter variant="desktop" />
           </div>
 
           {/* 교통 선택 패널 */}
