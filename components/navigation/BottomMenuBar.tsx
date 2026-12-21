@@ -133,7 +133,7 @@ export default function BottomMenuBar() {
       id: 'minigame',
       label: '미니게임',
       mobileLabel: '게임',
-      href: '/minigame.html',
+      href: '/minigame',
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
