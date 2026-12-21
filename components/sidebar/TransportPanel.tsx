@@ -147,20 +147,6 @@ export default function TransportPanel({
           />
         )}
       </div>
-
-      {/* ── 하단 팀 정보 및 출처 안내 (모바일에서는 하단 메뉴바에 '서비스소개'가 있으므로 공간 절약을 위해 데스크톱에서만 표시) ── */}
-      {!mobileCompact && (
-        <div className="border-t border-slate-100 bg-white px-3 py-2 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
-          <span>© 방송대 코드아이</span>
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event('openAbout'))}
-            className="text-blue-700 hover:text-blue-900 hover:underline font-semibold flex items-center gap-1 transition-colors"
-          >
-            <span>ℹ️</span> 서비스 소개 및 출처
-          </button>
-        </div>
-      )}
     </div>
   );
 }
